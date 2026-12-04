@@ -129,13 +129,9 @@
       <div class="card">Plano da empresa<h2>R$ ${escape(company.auto_plano)}</h2></div></div>
       <div class="card"><h3>${escape(company.nome)}</h3>
       <p>${company.auto_ativa ? 'Ativa' : 'Suspensa'}</p>
-      <button id="company-active">${company.auto_ativa ? 'Suspender' : 'Reativar'}</button></div>`;
+      <p>Alterações de assinatura são gerenciadas pela administração da plataforma.</p></div>`;
     bindCompanySelector();
-    document.querySelector('#company-active').onclick = event => mutate(event.currentTarget, async () => {
-      await result(db.from('empresas').update({ auto_ativa: !company.auto_ativa })
-        .eq('id', company.id).eq('auto_ativa', company.auto_ativa).select('id').single());
-      return 'Situação da empresa atualizada.';
-    });
+
   }
 
   async function signedPhotos(products, field) {
@@ -197,8 +193,7 @@
       <form id="settings">
         <label>Nome da loja<input name="name" maxlength="150" required value="${escape(company.nome)}"></label>
         <label>WhatsApp com DDI e DDD<input name="phone" inputmode="tel" value="${escape(company.auto_whatsapp)}"></label>
-        <label>Plano<select name="plan">${['29,90', '59,90', '99,90'].map(plan =>
-          `<option ${plan === company.auto_plano ? 'selected' : ''}>${plan}</option>`).join('')}</select></label>
+        <p>Plano atual: R$ ${escape(company.auto_plano)}</p>
         <button>Salvar configurações</button>
       </form>
       <form id="product">
@@ -234,7 +229,7 @@
         if (!nome || (phone && (phone.length < 10 || phone.length > 15))) {
           throw new InputError('Informe o nome da loja e um WhatsApp válido com DDI e DDD.');
         }
-        await result(db.from('empresas').update({ nome, auto_whatsapp: phone, auto_plano: fields.get('plan') })
+        await result(db.from('empresas').update({ nome, auto_whatsapp: phone })
           .eq('id', company.id).select('id').single());
         return 'Configurações salvas.';
       });
