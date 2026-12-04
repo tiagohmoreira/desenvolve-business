@@ -6,7 +6,33 @@ grant usage on schema automotivo_privado to anon, authenticated;
 alter table public.empresas
   add column auto_whatsapp text not null default '' check (auto_whatsapp ~ '^[0-9]{0,15}$'),
   add column auto_plano text not null default '29,90' check (auto_plano in ('29,90', '59,90', '99,90')),
-  add column auto_ativa boolean not null default true;
+  add column auto_ativa boolean not null default false;
+
+-- Subscription fields are controlled only by trusted backend roles.
+create function automotivo_privado.auto_proteger_assinatura()
+returns trigger language plpgsql security invoker set search_path = ''
+as $
+begin
+  if current_user in ('anon', 'authenticated') then
+    if tg_op = 'INSERT' then
+      if new.segmento = 'automotivo' then
+        new.auto_ativa := false;
+        new.auto_plano := '29,90';
+      end if;
+    elsif old.auto_plano is distinct from new.auto_plano
+       or old.auto_ativa is distinct from new.auto_ativa
+       or (old.segmento is distinct from new.segmento and
+           (old.segmento = 'automotivo' or new.segmento = 'automotivo')) then
+      raise exception 'Alteração de assinatura reservada à administração.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$;
+revoke all on function automotivo_privado.auto_proteger_assinatura() from public;
+create trigger auto_proteger_assinatura
+  before insert or update on public.empresas
+  for each row execute function automotivo_privado.auto_proteger_assinatura();
 
 alter table public.produtos
   add column auto_foto text unique,
