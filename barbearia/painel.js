@@ -64,6 +64,8 @@ async function companyPanel(container, company) {
     list('servicos', 'nome'), list('expedientes', 'dia,inicio'), list('ausencias', 'primeiro_dia'),
   ]);
   const profile = profiles[0];
+  const logoSrc = db.media(profile.logo);
+  container.prepend(el('div', {class:'identidade-empresa'}, logoSrc ? el('img', {src:logoSrc,alt:'Logomarca de '+company.nome,class:'logo'}) : null, el('h1',{},company.nome), el('a',{href:'#identidade'},'Personalizar logomarca')));
   const subscription = subscriptions[0];
   const active = subscription.ativa && (!subscription.vence_em || subscription.vence_em >= dateKey(new Date()));
   const publicLink = new URL('index.html', location.href);
@@ -120,6 +122,7 @@ async function companyPanel(container, company) {
     notify('Perfil salvo.');
   }));
 
+  branding.id = 'identidade';
   const staffFields = row => [
     field('Nome', input('nome', { required: true, minlength: 2, maxlength: 100, value: row?.nome })),
     field('Disponível para agendamento', input('ativo', { type: 'checkbox', checked: row?.ativo ?? true })),
