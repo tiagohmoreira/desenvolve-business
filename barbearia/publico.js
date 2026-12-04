@@ -40,6 +40,37 @@ async function open() {
     value: dateKey(new Date()), required: true });
   const slot = select('horario', [['', 'Carregando horários…']]);
   const availability = el('p', { role: 'status' });
+  const dates = el('div', {class:'datas-visuais'});
+  const slots = el('div', {class:'horarios-visuais'});
+  const total = el('div', {class:'total-reserva', role:'status'});
+  const serviceCards = el('div', {class:'horarios-visuais'});
+  const personCards = el('div', {class:'horarios-visuais'});
+  function choices(container, control, options) {
+    container.replaceChildren(...options.map(([value,label]) => el('button',{type:'button',class:'escolha', 'aria-pressed':String(control.value===value), onclick:()=>{control.value=value;control.dispatchEvent(new Event('change'));}},label)));
+  }
+  function paint() {
+    choices(serviceCards,service,shop.servicos.map(r=>[r.id,r.nome+' · '+currency(r.preco)+' · '+r.minutos+' min']));
+    choices(personCards,person,shop.profissionais.map(r=>[r.id,r.nome]));
+    const selected=shop.servicos.find(r=>r.id===service.value);
+    total.textContent=selected?'Total: '+currency(selected.preco)+' · '+selected.minutos+' min':'';
+    for(const b of dates.children) b.setAttribute('aria-pressed',String(b.dataset.date===day.value));
+    slots.replaceChildren();
+    for(const [title,min,max] of [['Manhã',0,12],['Tarde',12,18],['Noite',18,24]]) {
+      const options=Array.from(slot.options).filter(o=>o.value && Number(time(o.value).split(':')[0])>=min && Number(time(o.value).split(':')[0])<max);
+      if(!options.length) continue;
+      const group=el('div',{class:'grupo-horas'},el('h3',{},title));
+      const grid=el('div',{class:'horarios-visuais'});
+      choices(grid,slot,options.map(o=>[o.value,o.textContent]));
+      group.append(grid);slots.append(group);
+    }
+  }
+  for(let i=0;i<=60;i++){
+    const d=new Date(Date.now()+i*86400000), key=dateKey(d);
+    const b=el('button',{type:'button',class:'escolha dia-visual','data-date':key,onclick:()=>{day.value=key;day.dispatchEvent(new Event('change'));}},el('small',{},new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'America/Sao_Paulo'}).format(d)),el('strong',{},key.slice(8)),el('small',{},new Intl.DateTimeFormat('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).format(d)));
+    dates.append(b);
+  }
+  for(const c of [service,person,day,slot]) c.hidden=true;
+  slot.addEventListener('change',paint);
   let generation = 0;
   let timer;
   let saving = false;
@@ -48,7 +79,8 @@ async function open() {
     if (changed) {
       slot.replaceChildren(el('option', { value: '' }, 'Carregando horários…'));
       slot.disabled = true;
-      availability.textContent = '';
+      availability.textContent = 'Consultando horários…';
+      paint();
     }
     const request = ++generation;
     if (!day.value || !day.validity.valid) {
@@ -67,11 +99,13 @@ async function open() {
       if (!unchanged) slot.replaceChildren(...options.map(([value, label]) => el('option', { value }, label)));
       slot.value = rows.some(row => row.inicio === selected) ? selected : '';
       slot.disabled = false;
+      paint();
       availability.textContent = rows.length ? 'Horário de Brasília.' : 'Tente outra data ou profissional.';
     } catch (error) {
       if (request !== generation) return;
       slot.replaceChildren(el('option', { value: '' }, 'Horários indisponíveis'));
       slot.disabled = true;
+      paint();
       availability.textContent = 'Falha ao consultar horários. Tente atualizar.';
       throw error;
     }
@@ -79,8 +113,11 @@ async function open() {
 
   const booking = section('Agendamento online',
     form('Reservar horário', [
-      field('Serviço', service), field('Profissional', person), field('Data', day),
-      field('Horário', slot), availability,
+      el('h3',{},'1. Escolha o serviço'), service, serviceCards,
+      el('h3',{},'Escolha o profissional'), person, personCards,
+      el('h3',{},'2. Escolha o dia'), day, dates,
+      el('h3',{},'Escolha o horário'), slot, slots, availability,
+      el('h3',{},'3. Seus dados'),
       button('Atualizar horários', () => run(() => refreshSlots()), 'secundario'),
       field('Seu nome', input('nome', { required: true, minlength: 2, maxlength: 100, autocomplete: 'name' })),
       field('Seu WhatsApp com DDI e DDD', input('telefone', {
@@ -115,7 +152,9 @@ async function open() {
         saving = false;
       }
     }));
+  booking.querySelector('form').lastElementChild.before(total);
   app.append(booking);
+  paint();
   for (const control of [service, person, day]) {
     control.addEventListener('change', () => run(() => refreshSlots({ changed: true })));
   }
