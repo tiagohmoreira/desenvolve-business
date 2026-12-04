@@ -1,0 +1,214 @@
+import { db } from '../core/supabase.js';
+import {
+  app, button, currency, dateKey, dateTime, digits, el, field, form,
+  input, notify, run, section, select, whatsapp,
+} from '../core/ui.js';
+import { access } from './acesso.js';
+
+const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map((name, index) => [String(index), name]);
+const shiftTypes = [['expediente', 'Expediente'], ['almoco', 'Almoço'], ['intervalo', 'Intervalo']];
+const absenceTypes = [['folga', 'Folga'], ['ferias', 'Férias']];
+const imageTypes = 'image/jpeg,image/png,image/webp,image/avif';
+const displayDate = value => value.split('-').reverse().join('/');
+let selectedCompany = new URLSearchParams(location.search).get('empresa');
+let agendaDate = dateKey(new Date());
+
+function editor(title, controls, save) {
+  return el('details', {}, el('summary', {}, title), form('Salvar', controls, save));
+}
+
+async function render() {
+  const [companies, profiles] = await Promise.all([
+    db.list('empresas', { select: 'id,nome', segmento: 'eq.barbearia', order: 'nome' }),
+    db.list('barber_perfis', { select: 'empresa_id,slug' }),
+  ]);
+  const owned = companies.filter(company => profiles.some(profile => profile.empresa_id === company.id));
+  const company = owned.find(row => row.id === selectedCompany) || owned[0];
+  selectedCompany = company?.id;
+  const container = el('div', { id: 'painel', class: 'hero' }, el('h1', {}, 'Painel da barbearia'));
+  const create = form('Cadastrar barbearia', [
+    field('Nome da barbearia', input('nome', { required: true, minlength: 2, maxlength: 150 })),
+    field('Endereço de agendamento', input('slug', {
+      required: true, minlength: 3, maxlength: 60, pattern: '[a-z0-9]+(-[a-z0-9]+)*',
+      placeholder: 'minha-barbearia',
+    })),
+  ], async data => {
+    selectedCompany = await db.rpc('barber_cadastrar', { p_nome: data.nome, p_slug: data.slug });
+    await render();
+    notify('Barbearia cadastrada. A administração geral pode ativar a assinatura.');
+  });
+  container.append(owned.length
+    ? el('details', {}, el('summary', {}, 'Cadastrar outra barbearia'), create)
+    : section('Cadastre sua barbearia', create));
+
+  if (company) {
+    if (owned.length > 1) {
+      const chooser = select('empresa', owned.map(row => [row.id, row.nome]), company.id);
+      chooser.addEventListener('change', () => run(async () => {
+        selectedCompany = chooser.value;
+        await render();
+      }));
+      container.prepend(field('Barbearia', chooser));
+    }
+    await companyPanel(container, company);
+  }
+  app.querySelector('#painel')?.remove();
+  app.append(container);
+}
+
+async function companyPanel(container, company) {
+  const tenant = { empresa_id: 'eq.' + company.id };
+  const list = (table, order) => db.list('barber_' + table, { ...tenant, order });
+  const [profiles, subscriptions, staff, services, shifts, absences] = await Promise.all([
+    list('perfis', 'slug'), list('assinaturas', 'empresa_id'), list('profissionais', 'nome'),
+    list('servicos', 'nome'), list('expedientes', 'dia,inicio'), list('ausencias', 'primeiro_dia'),
+  ]);
+  const profile = profiles[0];
+  const subscription = subscriptions[0];
+  const active = subscription.ativa && (!subscription.vence_em || subscription.vence_em >= dateKey(new Date()));
+  const publicLink = new URL('index.html', location.href);
+  publicLink.searchParams.set('loja', profile.slug);
+  const save = async (table, data, id) => {
+    await db.mutate('barber_' + table, id ? 'PATCH' : 'POST', id ? { ...tenant, id: 'eq.' + id } : {},
+      id ? data : { ...data, empresa_id: company.id });
+    await render();
+    notify('Alterações salvas.');
+  };
+  const remove = (table, id) => run(async () => {
+    await db.mutate('barber_' + table, 'DELETE', { ...tenant, id: 'eq.' + id });
+    await render();
+    notify('Registro removido.');
+  });
+
+  container.append(section(company.nome,
+    el('p', {}, subscription.plano + ' · ' + (active ? 'Ativa' : 'Agendamento público indisponível') +
+      (subscription.vence_em ? ' · vence em ' + displayDate(subscription.vence_em) : '')),
+    el('a', { href: publicLink.href, target: '_blank', rel: 'noopener' }, 'Abrir página pública de agendamento'),
+    el('p', {}, publicLink.href)));
+
+  function profileControls() {
+    return [
+      field('Nome', input('nome', { value: company.nome, required: true, minlength: 2, maxlength: 150 })),
+      field('WhatsApp com DDI e DDD', input('whatsapp', { value: profile.whatsapp, type: 'tel', placeholder: '5511999999999' })),
+      field('Chave Pix da barbearia', input('pix', { value: profile.pix, maxlength: 150 })),
+      field('Novo logotipo (até 3 MB)', input('logo', { type: 'file', accept: imageTypes })),
+      profile.logo ? field('Remover logotipo', input('remover_logo', { type: 'checkbox' })) : null,
+      field('Adicionar fotos (até seis no total, 3 MB cada)', input('fotos', { type: 'file', accept: imageTypes, multiple: true })),
+      ...profile.fotos.map((path, index) => el('div', { class: 'linha' },
+        el('a', { href: db.media(path), target: '_blank', rel: 'noopener' }, 'Foto ' + (index + 1)),
+        field('Remover', input('remover_' + index, { type: 'checkbox' })))),
+    ];
+  }
+
+  const branding = section('Identidade e pagamentos', form('Salvar perfil', profileControls(), async (data, node) => {
+    const phone = digits(data.whatsapp);
+    if (phone && !/^[1-9]\d{9,14}$/.test(phone)) throw new Error('Informe o WhatsApp com DDI e DDD.');
+    const photos = profile.fotos.filter((_, index) => !data['remover_' + index]);
+    const uploads = Array.from(node.elements.fotos.files);
+    if (photos.length + uploads.length > 6) throw new Error('Selecione até seis fotos no total.');
+    const newLogo = node.elements.logo.files[0];
+    for (const file of [...uploads, ...(newLogo ? [newLogo] : [])]) {
+      if (!imageTypes.split(',').includes(file.type) || file.size > 3145728) {
+        throw new Error('Use JPG, PNG, WebP ou AVIF de até 3 MB.');
+      }
+    }
+    const logo = newLogo ? await db.upload(company.id, newLogo) : data.remover_logo ? null : profile.logo;
+    for (const file of uploads) photos.push(await db.upload(company.id, file));
+    await db.mutate('barber_perfis', 'PATCH', tenant, { whatsapp: phone, pix: data.pix.trim(), logo, fotos: photos });
+    if (data.nome.trim() !== company.nome) await db.mutate('empresas', 'PATCH', { id: 'eq.' + company.id }, { nome: data.nome.trim() });
+    await render();
+    notify('Perfil salvo.');
+  }));
+
+  const staffFields = row => [
+    field('Nome', input('nome', { required: true, minlength: 2, maxlength: 100, value: row?.nome })),
+    field('Disponível para agendamento', input('ativo', { type: 'checkbox', checked: row?.ativo ?? true })),
+  ];
+  const saveStaff = (data, id) => save('profissionais', { nome: data.nome.trim(), ativo: !!data.ativo }, id);
+  const people = section('Profissionais',
+    editor('Cadastrar profissional', staffFields(), data => saveStaff(data)),
+    staff.map(row => editor(row.nome + (row.ativo ? '' : ' · Inativo'), staffFields(row), data => saveStaff(data, row.id))));
+
+  const serviceFields = row => [
+    field('Serviço', input('nome', { value: row?.nome, required: true, minlength: 2, maxlength: 100 })),
+    field('Preço em reais', input('preco', { type: 'number', min: 0, max: 999999, step: '.01', required: true, value: row?.preco })),
+    field('Duração em minutos', input('minutos', { type: 'number', min: 5, max: 480, required: true, value: row?.minutos })),
+    field('Disponível para agendamento', input('ativo', { type: 'checkbox', checked: row?.ativo ?? true })),
+  ];
+  const saveService = (data, id) => save('servicos', {
+    nome: data.nome.trim(), preco: Number(data.preco), minutos: Number(data.minutos), ativo: !!data.ativo,
+  }, id);
+  const catalog = section('Serviços',
+    editor('Cadastrar serviço', serviceFields(), data => saveService(data)),
+    services.map(row => editor(row.nome + ' · ' + currency(row.preco) + (row.ativo ? '' : ' · Inativo'),
+      serviceFields(row), data => saveService(data, row.id))));
+
+  const shiftFields = row => [
+    field('Dia', select('dia', weekdays, String(row?.dia ?? 1))),
+    field('Tipo', select('tipo', shiftTypes, row?.tipo)),
+    field('Início', input('inicio', { type: 'time', required: true, value: row?.inicio.slice(0, 5) })),
+    field('Fim', input('fim', { type: 'time', required: true, value: row?.fim.slice(0, 5) })),
+  ];
+  const absenceFields = row => [
+    field('Tipo', select('tipo', absenceTypes, row?.tipo)),
+    field('Primeiro dia', input('primeiro_dia', { type: 'date', required: true, value: row?.primeiro_dia })),
+    field('Último dia', input('ultimo_dia', { type: 'date', required: true, value: row?.ultimo_dia })),
+  ];
+  const schedule = section('Expediente, intervalos e ausências',
+    el('p', {}, 'Horário de Brasília. Cadastre um expediente para cada dia de trabalho. Almoço e intervalos bloqueiam horários dentro do expediente.'),
+    staff.length ? staff.map(person => el('details', {}, el('summary', {}, person.nome),
+      form('Adicionar horário semanal', shiftFields(), data => save('expedientes', { ...data, profissional_id: person.id })),
+      shifts.filter(row => row.profissional_id === person.id).map(row => el('div', { class: 'item' },
+        editor(weekdays[row.dia][1] + ' · ' + shiftTypes.find(([type]) => type === row.tipo)[1] +
+          ' · ' + row.inicio.slice(0, 5) + ' – ' + row.fim.slice(0, 5), shiftFields(row),
+        data => save('expedientes', data, row.id)),
+        button('Remover horário', () => remove('expedientes', row.id), 'secundario'))),
+      form('Adicionar folga ou férias', absenceFields(), data => save('ausencias', { ...data, profissional_id: person.id })),
+      absences.filter(row => row.profissional_id === person.id).map(row => el('div', { class: 'item' },
+        editor(absenceTypes.find(([type]) => type === row.tipo)[1] + ' · ' + displayDate(row.primeiro_dia) +
+          ' – ' + displayDate(row.ultimo_dia), absenceFields(row), data => save('ausencias', data, row.id)),
+        button('Remover ausência', () => remove('ausencias', row.id), 'secundario'))))) : el('p', {}, 'Cadastre um profissional para configurar a agenda.'));
+
+  const agenda = section('Agendamentos');
+  const day = input('data', { type: 'date', required: true, value: agendaDate });
+  const appointments = el('div');
+  const refreshAgenda = async () => {
+    const next = new Date(day.value + 'T12:00:00-03:00');
+    next.setUTCDate(next.getUTCDate() + 1);
+    const rows = await db.list('barber_agendamentos', {
+      ...tenant, order: 'inicio', and: '(inicio.gte.' + day.value + 'T00:00:00-03:00,inicio.lt.' + dateKey(next) + 'T00:00:00-03:00)',
+    });
+    appointments.replaceChildren(...(rows.length ? rows.map(row => {
+      const service = services.find(item => item.id === row.servico_id)?.nome;
+      const person = staff.find(item => item.id === row.profissional_id)?.nome;
+      return el('article', { class: 'item' },
+        el('h3', {}, dateTime(row.inicio) + ' · ' + row.cliente),
+        el('p', {}, service + ' · ' + person + ' · ' + currency(row.preco)),
+        el('p', {}, (row.cancelado ? 'Cancelado' : 'Agendado') + ' · Pix ' + row.pagamento),
+        el('div', { class: 'linha' },
+          whatsapp(row.telefone, 'Olá, ' + row.cliente + '! Aqui é da ' + company.nome + '.', 'WhatsApp do cliente'),
+          row.cancelado || row.pagamento === 'confirmado' ? null : button('Confirmar Pix', () => run(async () => {
+            await db.mutate('barber_agendamentos', 'PATCH', { ...tenant, id: 'eq.' + row.id }, { pagamento: 'confirmado' });
+            await refreshAgenda();
+            notify('Pagamento confirmado.');
+          })),
+          row.cancelado ? null : button('Cancelar atendimento', () => run(async () => {
+            if (!confirm('Cancelar este atendimento e liberar o horário?')) return;
+            await db.mutate('barber_agendamentos', 'PATCH', { ...tenant, id: 'eq.' + row.id }, { cancelado: true });
+            await refreshAgenda();
+            notify('Atendimento cancelado.');
+          }), 'secundario')));
+    }) : [el('p', {}, 'Nenhum agendamento para esta data.')]));
+  };
+  day.addEventListener('change', () => {
+    if (!day.value) return;
+    agendaDate = day.value;
+    run(refreshAgenda);
+  });
+  agenda.append(el('div', { class: 'linha' }, field('Data', day),
+    button('Atualizar agenda', () => run(refreshAgenda), 'secundario')), appointments);
+  container.append(agenda, el('div', { class: 'grid' }, people, catalog), schedule, branding);
+  await refreshAgenda();
+}
+
+access('Painel da barbearia', render, true);

@@ -1,0 +1,132 @@
+import { db } from '../core/supabase.js';
+import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, time, whatsapp } from '../core/ui.js';
+
+const slug = new URLSearchParams(location.search).get('loja');
+const image = (path, alt, className) => {
+  const src = db.media(path);
+  return src ? el('img', { src, alt, class: className, loading: className === 'logo' ? 'eager' : 'lazy' }) : null;
+};
+
+async function open() {
+  if (!slug) {
+    app.replaceChildren(el('div', { class: 'hero acesso' }, el('h1', {}, 'Agende seu atendimento'),
+      section('Encontre sua barbearia',
+        form('Abrir agenda', [field('Endereço da barbearia', input('loja', {
+          required: true, pattern: '[a-z0-9]+(-[a-z0-9]+)*', minlength: 3, maxlength: 60,
+        }))], data => { location.search = new URLSearchParams(data).toString(); }))));
+    return;
+  }
+
+  const shop = await db.rpc('barber_vitrine', { p_slug: slug }, false);
+  if (!shop) {
+    app.replaceChildren(el('div', { class: 'hero' }, el('h1', {}, 'Agenda indisponível'),
+      el('p', {}, 'Confira o endereço com a barbearia.')));
+    return;
+  }
+  document.title = shop.nome + ' | Agendamento';
+  app.replaceChildren(el('div', { class: 'hero' }, image(shop.logo, 'Logotipo de ' + shop.nome, 'logo'),
+    el('h1', {}, shop.nome),
+    whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre os atendimentos.', 'Fale com a barbearia no WhatsApp')));
+  if (shop.fotos.length) app.append(el('div', { class: 'galeria' },
+    shop.fotos.map(path => image(path, 'Foto da barbearia ' + shop.nome))));
+  if (!shop.profissionais.length || !shop.servicos.length) {
+    app.append(section('Agendamento online', el('p', {}, 'Nenhum serviço disponível para agendamento no momento.')));
+    return;
+  }
+
+  const service = select('servico', shop.servicos.map(row => [row.id, row.nome + ' · ' + currency(row.preco) + ' · ' + row.minutos + ' min']));
+  const person = select('profissional', shop.profissionais.map(row => [row.id, row.nome]));
+  const day = input('data', { type: 'date', min: dateKey(new Date()), max: dateKey(new Date(Date.now() + 60 * 86400000)),
+    value: dateKey(new Date()), required: true });
+  const slot = select('horario', [['', 'Carregando horários…']]);
+  const availability = el('p', { role: 'status' });
+  let generation = 0;
+  let timer;
+  let saving = false;
+
+  async function refreshSlots({ changed = false } = {}) {
+    if (changed) {
+      slot.replaceChildren(el('option', { value: '' }, 'Carregando horários…'));
+      slot.disabled = true;
+      availability.textContent = '';
+    }
+    const request = ++generation;
+    if (!day.value || !day.validity.valid) {
+      slot.disabled = true;
+      availability.textContent = 'Selecione uma data dentro do período disponível.';
+      return;
+    }
+    try {
+      const rows = await db.rpc('barber_horarios', {
+        p_slug: slug, p_profissional: person.value, p_servico: service.value, p_dia: day.value,
+      }, false);
+      if (request !== generation) return;
+      const selected = slot.value;
+      const options = [['', rows.length ? 'Selecione um horário' : 'Sem horários disponíveis'], ...rows.map(row => [row.inicio, time(row.inicio)])];
+      const unchanged = options.length === slot.options.length && options.every(([value], index) => value === slot.options[index].value);
+      if (!unchanged) slot.replaceChildren(...options.map(([value, label]) => el('option', { value }, label)));
+      slot.value = rows.some(row => row.inicio === selected) ? selected : '';
+      slot.disabled = false;
+      availability.textContent = rows.length ? 'Horário de Brasília.' : 'Tente outra data ou profissional.';
+    } catch (error) {
+      if (request !== generation) return;
+      slot.replaceChildren(el('option', { value: '' }, 'Horários indisponíveis'));
+      slot.disabled = true;
+      availability.textContent = 'Falha ao consultar horários. Tente atualizar.';
+      throw error;
+    }
+  }
+
+  const booking = section('Agendamento online',
+    form('Reservar horário', [
+      field('Serviço', service), field('Profissional', person), field('Data', day),
+      field('Horário', slot), availability,
+      button('Atualizar horários', () => run(() => refreshSlots()), 'secundario'),
+      field('Seu nome', input('nome', { required: true, minlength: 2, maxlength: 100, autocomplete: 'name' })),
+      field('Seu WhatsApp com DDI e DDD', input('telefone', {
+        type: 'tel', required: true, autocomplete: 'tel', placeholder: '5511999999999',
+      })),
+    ], async data => {
+      if (!data.horario) throw new Error('Selecione um horário disponível.');
+      saving = true;
+      try {
+        const reservation = await db.rpc('barber_reservar', {
+          p_slug: slug, p_profissional: data.profissional, p_servico: data.servico,
+          p_inicio: data.horario, p_cliente: data.nome, p_telefone: digits(data.telefone),
+        }, false);
+        clearInterval(timer);
+        generation++;
+        booking.replaceWith(section('Horário reservado',
+          el('p', {}, dateTime(reservation.inicio) + ' · ' + currency(reservation.preco)),
+          el('p', {}, 'Código da reserva: ' + reservation.id),
+          reservation.pix && Number(reservation.preco) > 0 ? el('div', {},
+            el('p', {}, 'Transfira o valor para a chave Pix da barbearia. A equipe confirma o pagamento após conferir o recebimento.'),
+            el('p', { class: 'pix' }, reservation.pix),
+            button('Copiar chave Pix', () => run(async () => {
+              await navigator.clipboard.writeText(reservation.pix);
+              notify('Chave Pix copiada.');
+            }), 'secundario')) : null,
+          whatsapp(reservation.whatsapp, 'Olá! Minha reserva é ' + reservation.id + ', em ' + dateTime(reservation.inicio) + '.',
+            'Enviar mensagem sobre a reserva')));
+      } catch (error) {
+        await refreshSlots().catch(() => {});
+        throw error;
+      } finally {
+        saving = false;
+      }
+    }));
+  app.append(booking);
+  for (const control of [service, person, day]) {
+    control.addEventListener('change', () => run(() => refreshSlots({ changed: true })));
+  }
+  timer = setInterval(() => {
+    if (!document.hidden && !saving) refreshSlots().catch(() => {});
+  }, 10000);
+  await refreshSlots({ changed: true });
+}
+
+run(open).then(ok => {
+  if (!ok && app.firstElementChild?.textContent === 'Carregando…') {
+    app.replaceChildren(section('Agenda temporariamente indisponível', button('Tentar novamente', () => location.reload())));
+  }
+});
