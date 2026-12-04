@@ -220,6 +220,11 @@ async function companyPanel(container, company) {
   agenda.append(el('div', { class: 'linha' }, field('Data', day),
     button('Atualizar agenda', () => run(refreshAgenda), 'secundario')), appointments);
   container.append(agenda, el('div', { class: 'grid' }, people, catalog), schedule, branding);
+  container.append(section('WhatsApp Business',
+    el('p', {}, 'Número cadastrado: ' + (profile.whatsapp || 'Não informado')),
+    el('p', {}, 'Notificações automáticas: integração Meta ainda não disponível. Configure seu número em Identidade e pagamentos.'),
+    el('button', {type:'button', disabled:true}, 'Conectar WhatsApp Business'),
+    el('button', {type:'button', disabled:true}, 'Enviar mensagem de teste')));
   await refreshAgenda();
 }
 
