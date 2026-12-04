@@ -149,15 +149,27 @@ async function companyPanel(container, company) {
     field('Início', input('inicio', { type: 'time', required: true, value: row?.inicio.slice(0, 5) })),
     field('Fim', input('fim', { type: 'time', required: true, value: row?.fim.slice(0, 5) })),
   ];
+  function weeklyFields() {
+    const checks=weekdays.map(([value,label])=>el('label',{},input('dia_'+value,{type:'checkbox',checked:value==='1'}),label));
+    const group=el('div',{class:'dias-semana'},checks);
+    return [el('div',{},el('p',{},'Selecione os dias da semana'),group,button('Selecionar todos',()=>group.querySelectorAll('input').forEach(c=>c.checked=true),'secundario')), ...shiftFields().slice(1)];
+  }
   const absenceFields = row => [
     field('Tipo', select('tipo', absenceTypes, row?.tipo)),
     field('Primeiro dia', input('primeiro_dia', { type: 'date', required: true, value: row?.primeiro_dia })),
     field('Último dia', input('ultimo_dia', { type: 'date', required: true, value: row?.ultimo_dia })),
   ];
   const schedule = section('Expediente, intervalos e ausências',
-    el('p', {}, 'Horário de Brasília. Cadastre um expediente para cada dia de trabalho. Almoço e intervalos bloqueiam horários dentro do expediente.'),
+    el('p', {}, 'Horário de Brasília. Selecione um ou vários dias de trabalho de uma vez. Almoço e intervalos bloqueiam horários dentro do expediente.'),
     staff.length ? staff.map(person => el('details', {}, el('summary', {}, person.nome),
-      form('Adicionar horário semanal', shiftFields(), data => save('expedientes', { ...data, profissional_id: person.id })),
+      form('Adicionar horário semanal', weeklyFields(), async data => {
+        const days=weekdays.filter(([value])=>data['dia_'+value]).map(([value])=>Number(value));
+        if(!days.length) throw new Error('Selecione pelo menos um dia.');
+        if(data.inicio>=data.fim) throw new Error('O fim deve ser posterior ao início.');
+        const rows=days.filter(dia=>!shifts.some(r=>r.profissional_id===person.id&&r.dia===dia&&r.tipo===data.tipo&&r.inicio.slice(0,5)===data.inicio&&r.fim.slice(0,5)===data.fim)).map(dia=>({dia,tipo:data.tipo,inicio:data.inicio,fim:data.fim,profissional_id:person.id,empresa_id:company.id}));
+        if(rows.length) await db.mutate('barber_expedientes','POST',{},rows);
+        await render();notify('Horários salvos.');
+      }),
       shifts.filter(row => row.profissional_id === person.id).map(row => el('div', { class: 'item' },
         editor(weekdays[row.dia][1] + ' · ' + shiftTypes.find(([type]) => type === row.tipo)[1] +
           ' · ' + row.inicio.slice(0, 5) + ' – ' + row.fim.slice(0, 5), shiftFields(row),
