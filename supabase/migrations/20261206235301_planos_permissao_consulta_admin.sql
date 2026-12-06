@@ -1,0 +1,1 @@
+grant execute on function business_private.is_admin() to authenticated;
