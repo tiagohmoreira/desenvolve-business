@@ -36,7 +36,8 @@ export function planHeader(company, subscription, active, logo) {
   const expired = subscription.ativa && subscription.vence_em &&
     subscription.vence_em < new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
   return el('div', { class: 'painel-identidade' },
-    el('div', { class: 'painel-empresa' }, logo,
+    el('div', { class: 'painel-empresa' }, logo ||
+      el('a', { href: '#identidade', class: 'logo-espaco', 'aria-label': 'Adicionar logomarca da empresa' }, 'Sua logo'),
       el('div', {}, el('h1', {}, company.nome),
         el('a', { href: '#identidade', class: 'personalizar-marca' }, 'Personalizar marca'))),
     el('div', { class: 'painel-assinatura' },
