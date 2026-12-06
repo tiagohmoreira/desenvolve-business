@@ -56,3 +56,15 @@ summary { cursor: pointer; color: var(--gold); }
 [hidden]{display:none!important}.datas-visuais{display:flex;gap:.5rem;overflow-x:auto;padding:.3rem .1rem .8rem;scroll-snap-type:x proximity}.dia-visual{flex:0 0 68px;display:grid;gap:.15rem;justify-items:center;scroll-snap-align:start}.dia-visual strong{font-size:1.6rem}.horarios-visuais{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:.55rem}.grupo-horas{grid-column:1/-1}.escolha{background:var(--bg);color:var(--paper);border-color:var(--line);min-height:48px}.escolha[aria-pressed=true]{background:var(--gold);color:#19130b;border-color:var(--gold)}.escolha[aria-pressed=true] small{color:#19130b}.total-reserva{position:sticky;bottom:0;background:var(--panel);padding:1rem;border-top:1px solid var(--gold);font-weight:700;color:var(--gold);z-index:2}.dias-semana{display:flex;flex-wrap:wrap;gap:.6rem}.dias-semana label{display:flex;align-items:center;gap:.3rem}
 
 .identidade-empresa{padding:1rem 0 1.5rem;border-bottom:1px solid var(--line);margin-bottom:1.5rem}.identidade-empresa h1{font-size:clamp(1.8rem,5vw,3rem)}.logo{width:auto;max-width:min(100%,260px);height:clamp(96px,18vw,160px);object-fit:contain;object-position:left center;border-radius:0;display:block}.marca{font-size:.72rem;letter-spacing:.08em}
+
+/* Cartões compactos de procedimentos na agenda pública */
+form > h3:first-child ~ .horarios-visuais:first-of-type {grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:.5rem;align-items:stretch}
+form > h3:first-child ~ .horarios-visuais:first-of-type > .escolha {font-size:.85rem;line-height:1.3;padding:.55rem .65rem;min-height:56px;overflow-wrap:anywhere}
+
+.calendario-agenda { margin-bottom: 1rem; max-width: 640px; }
+.calendario-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
+.calendario-semana { text-align: center; font-size: .8rem; padding: .4rem 0; }
+.calendario-dia { display: grid; align-content: center; gap: .15rem; padding: .4rem .1rem; min-height: 60px; }
+.calendario-dia small { font-size: .65rem; }
+.calendario-dia.com-atendimentos { border-color: var(--gold); }
+.calendario-dia.com-atendimentos strong { text-decoration: underline; text-underline-offset: .2em; }

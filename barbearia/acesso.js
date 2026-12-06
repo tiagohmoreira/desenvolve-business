@@ -1,4 +1,4 @@
-import { db } from '../core/supabase.js';
+import { db } from '../core/supabase.js?v=melhorias-20261206';
 import { app, button, el, field, form, input, notify, run, section } from '../core/ui.js';
 
 export function access(title, render, signup = false) {

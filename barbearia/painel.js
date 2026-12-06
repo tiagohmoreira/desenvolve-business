@@ -1,4 +1,4 @@
-import { db } from '../core/supabase.js';
+import { db } from '../core/supabase.js?v=melhorias-20261206';
 import {
   app, button, currency, dateKey, dateTime, digits, el, field, form,
   input, notify, run, section, select, whatsapp,
@@ -92,7 +92,14 @@ async function companyPanel(container, company) {
     return [
       field('Nome', input('nome', { value: company.nome, required: true, minlength: 2, maxlength: 150 })),
       field('WhatsApp com DDI e DDD', input('whatsapp', { value: profile.whatsapp, type: 'tel', placeholder: '5511999999999' })),
-      field('Chave Pix da barbearia', input('pix', { value: profile.pix, maxlength: 150 })),
+      field('Chave Pix da barbearia', input('pix', {
+        value: profile.pix, maxlength: 150, 'aria-describedby': 'instrucoes-pix',
+      })),
+      el('div', { id: 'instrucoes-pix' },
+        el('p', {}, profile.pix?.trim() ? 'Chave Pix cadastrada.' : 'Chave Pix ainda não cadastrada.'),
+        el('p', {}, 'Copie no aplicativo do banco a chave Pix da conta da barbearia, cole no campo acima e clique em Salvar perfil.'),
+        el('p', {}, 'Ao salvar a chave, a opção Pagar agora via Pix aparece automaticamente nos agendamentos de serviços com valor. Confira o recebimento no banco e clique em Confirmar Pix no agendamento.'),
+        el('p', {}, 'Para desativar a opção Pix, apague a chave e salve o perfil.')),
       field('Novo logotipo (até 3 MB)', input('logo', { type: 'file', accept: imageTypes })),
       profile.logo ? field('Remover logotipo', input('remover_logo', { type: 'checkbox' })) : null,
       field('Adicionar fotos (até seis no total, 3 MB cada)', input('fotos', { type: 'file', accept: imageTypes, multiple: true })),
@@ -187,27 +194,104 @@ async function companyPanel(container, company) {
   const agenda = section('Agendamentos');
   const day = input('data', { type: 'date', required: true, value: agendaDate });
   const appointments = el('div');
+  const calendar = el('div', { class: 'calendario-agenda' });
+  let agendaRequest = 0;
+  async function refreshCalendar(request) {
+    const month = day.value.slice(0, 7);
+    const first = new Date(month + '-01T12:00:00-03:00');
+    const nextMonth = new Date(first);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const counts = new Map();
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const rows = await db.list('barber_agendamentos', {
+        ...tenant, select: 'id,inicio', cancelado: 'eq.false', order: 'inicio,id',
+        and: '(inicio.gte.' + month + '-01T00:00:00-03:00,inicio.lt.' + dateKey(nextMonth) + 'T00:00:00-03:00)',
+        limit: pageSize, offset,
+      });
+      if (request !== agendaRequest) return;
+      for (const row of rows) {
+        const key = dateKey(new Date(row.inicio));
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      if (rows.length < pageSize) break;
+    }
+    const title = new Intl.DateTimeFormat('pt-BR', {
+      month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo',
+    }).format(first);
+    const moveMonth = direction => {
+      const target = new Date(first);
+      target.setUTCMonth(target.getUTCMonth() + direction);
+      day.value = dateKey(target);
+      day.dispatchEvent(new Event('change'));
+    };
+    const grid = el('div', { class: 'horarios-visuais' });
+    for (const [key, count] of [...counts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      const date = new Date(key + 'T12:00:00-03:00');
+      const weekday = new Intl.DateTimeFormat('pt-BR', {
+        weekday: 'short', timeZone: 'America/Sao_Paulo',
+      }).format(date);
+      grid.append(el('button', {
+        type: 'button', class: 'escolha calendario-dia com-atendimentos',
+        'aria-pressed': String(day.value === key),
+        'aria-label': displayDate(key) + ', ' + count + (count === 1 ? ' atendimento' : ' atendimentos'),
+        onclick: () => {
+          day.value = key;
+          day.dispatchEvent(new Event('change'));
+        },
+      }, el('small', {}, weekday), el('strong', {}, key.slice(8)),
+      el('small', {}, count + (count === 1 ? ' atendimento' : ' atendimentos'))));
+    }
+    if (!counts.size) grid.append(el('p', {}, 'Nenhum atendimento agendado neste mês.'));
+    calendar.replaceChildren(el('div', { class: 'linha' },
+      button('Mês anterior', () => moveMonth(-1), 'secundario'),
+      el('strong', { role: 'status' }, title),
+      button('Próximo mês', () => moveMonth(1), 'secundario')),
+      el('p', {}, 'Toque em uma data para ver os horários dos atendimentos.'), grid);
+  }
   const refreshAgenda = async () => {
+    const request = ++agendaRequest;
+    appointments.replaceChildren(el('p', { role: 'status' }, 'Consultando agendamentos…'));
+    await refreshCalendar(request);
+    if (request !== agendaRequest) return;
     const next = new Date(day.value + 'T12:00:00-03:00');
     next.setUTCDate(next.getUTCDate() + 1);
     const rows = await db.list('barber_agendamentos', {
       ...tenant, order: 'inicio', and: '(inicio.gte.' + day.value + 'T00:00:00-03:00,inicio.lt.' + dateKey(next) + 'T00:00:00-03:00)',
     });
+    if (request !== agendaRequest) return;
     appointments.replaceChildren(...(rows.length ? rows.map(row => {
       const service = services.find(item => item.id === row.servico_id)?.nome;
       const person = staff.find(item => item.id === row.profissional_id)?.nome;
+      const paymentMethod = {
+        pix: 'Pix',
+        no_dia: 'No estabelecimento',
+      }[row.forma_pagamento] ?? 'Forma de pagamento não registrada';
+      const appointmentStatus = row.cancelado ? 'Cancelado' : row.realizado_em ? 'Realizado' : 'Agendado';
+      const canComplete = !row.cancelado && !row.realizado_em && Date.parse(row.inicio) <= Date.now();
       return el('article', { class: 'item' },
         el('h3', {}, dateTime(row.inicio) + ' · ' + row.cliente),
         el('p', {}, service + ' · ' + person + ' · ' + currency(row.preco)),
-        el('p', {}, (row.cancelado ? 'Cancelado' : 'Agendado') + ' · Pix ' + row.pagamento),
+        el('p', {}, appointmentStatus + ' · ' + paymentMethod + ' · Pagamento ' + row.pagamento),
         el('div', { class: 'linha' },
           whatsapp(row.telefone, 'Olá, ' + row.cliente + '! Aqui é da ' + company.nome + '.', 'WhatsApp do cliente'),
-          row.cancelado || row.pagamento === 'confirmado' ? null : button('Confirmar Pix', () => run(async () => {
+          row.cancelado || row.pagamento === 'confirmado' ? null : button(row.forma_pagamento === 'no_dia' ? 'Confirmar pagamento no local' : 'Confirmar Pix', () => run(async () => {
             await db.mutate('barber_agendamentos', 'PATCH', { ...tenant, id: 'eq.' + row.id }, { pagamento: 'confirmado' });
             await refreshAgenda();
             notify('Pagamento confirmado.');
           })),
-          row.cancelado ? null : button('Cancelar atendimento', () => run(async () => {
+          canComplete ? button('Marcar como realizado', event => run(async () => {
+            const action = event.currentTarget;
+            action.disabled = true;
+            try {
+              await db.rpc('barber_marcar_realizado', { p_empresa: company.id, p_agendamento: row.id });
+              await refreshAgenda();
+              notify('Atendimento marcado como realizado.');
+            } finally {
+              action.disabled = false;
+            }
+          })) : null,
+          row.cancelado || row.realizado_em ? null : button('Cancelar atendimento', () => run(async () => {
             if (!confirm('Cancelar este atendimento e liberar o horário?')) return;
             await db.mutate('barber_agendamentos', 'PATCH', { ...tenant, id: 'eq.' + row.id }, { cancelado: true });
             await refreshAgenda();
@@ -220,12 +304,14 @@ async function companyPanel(container, company) {
     agendaDate = day.value;
     run(refreshAgenda);
   });
-  agenda.append(el('div', { class: 'linha' }, field('Data', day),
+  agenda.append(calendar, el('div', { class: 'linha' }, field('Data', day),
     button('Atualizar agenda', () => run(refreshAgenda), 'secundario')), appointments);
   container.append(agenda, el('div', { class: 'grid' }, people, catalog), schedule, branding);
   container.append(section('WhatsApp Business',
     el('p', {}, 'Número cadastrado: ' + (profile.whatsapp || 'Não informado')),
-    el('p', {}, 'Notificações automáticas: integração Meta ainda não disponível. Configure seu número em Identidade e pagamentos.'),
+    el('p', {}, 'Para receber mensagens dos clientes, informe o WhatsApp da barbearia com DDI e DDD em Identidade e pagamentos e clique em Salvar perfil.'),
+    el('p', {}, 'O cliente pode abrir Gerenciar meu agendamento na tela de confirmação para escolher outro dia ou horário.'),
+    el('p', {}, 'Envio automático de confirmações: aguardando conexão com a plataforma oficial do WhatsApp Business. Salvar o número habilita o botão de contato da barbearia. O disparo automático depende dessa conexão.'),
     el('button', {type:'button', disabled:true}, 'Conectar WhatsApp Business'),
     el('button', {type:'button', disabled:true}, 'Enviar mensagem de teste')));
   await refreshAgenda();

@@ -1,4 +1,4 @@
-import { db } from '../core/supabase.js';
+import { db } from '../core/supabase.js?v=melhorias-20261206';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, time, whatsapp } from '../core/ui.js';
 
 const slug = new URLSearchParams(location.search).get('loja');
@@ -7,7 +7,78 @@ const image = (path, alt, className) => {
   return src ? el('img', { src, alt, class: className, loading: className === 'logo' ? 'eager' : 'lazy' }) : null;
 };
 
+const managementCode = new URLSearchParams(location.hash.slice(1)).get('reserva');
+
+async function manageReservation(code) {
+  const query = (day = null, start = null) => db.rpc('barber_gerenciar_reserva', {
+    p_codigo: code, p_dia: day, p_inicio: start,
+  }, false);
+  const initial = await query();
+  const current = el('p', {}, initial.servico + ' · ' + dateTime(initial.inicio));
+  const day = input('data', {
+    type: 'date', min: dateKey(new Date()), max: dateKey(new Date(Date.now() + 60 * 86400000)),
+    value: dateKey(new Date(initial.inicio)), required: true,
+  });
+  const slots = select('horario', [['', 'Consultando horários…']]);
+  let request = 0;
+  async function refresh() {
+    const version = ++request;
+    slots.replaceChildren(el('option', { value: '' }, 'Consultando horários…'));
+    if (!day.value || !day.validity.valid) return;
+    const reservation = await query(day.value);
+    if (version !== request) return;
+    slots.replaceChildren(el('option', { value: '' }, reservation.horarios.length
+      ? 'Selecione o novo horário' : 'Sem horários disponíveis'), ...reservation.horarios.map(start =>
+      el('option', { value: start }, time(start))));
+  }
+  const bookingForm = form('Confirmar novo horário', [
+    field('Novo dia', day), field('Novo horário', slots),
+  ], async data => {
+    const updated = await query(null, data.horario);
+    current.textContent = updated.servico + ' · ' + dateTime(updated.inicio);
+    bookingForm.remove();
+    notify('Agendamento alterado.');
+  });
+  day.addEventListener('change', () => run(refresh));
+  app.replaceChildren(section('Gerenciar meu agendamento', current, bookingForm));
+  await refresh();
+}
+
+function showHistory(shop) {
+  const back = el('a', { href: './index.html?loja=' + encodeURIComponent(slug) }, 'Voltar para a agenda');
+  const content = el('div');
+  app.replaceChildren(section('Meus atendimentos', el('p', {}, shop.nome), back, content));
+  content.append(form('Enviar código', [
+    el('p', {}, 'Informe o mesmo WhatsApp que você usou no agendamento.'),
+    field('Seu WhatsApp com DDI e DDD', input('telefone', {
+      type: 'tel', required: true, autocomplete: 'tel', placeholder: '5511999999999',
+    })),
+  ], async data => {
+    const phone = digits(data.telefone);
+    if (!/^[1-9]\d{9,14}$/.test(phone)) throw new Error('Confira o WhatsApp com DDI e DDD.');
+    const { desafio } = await db.requestHistoryCode(slug, phone);
+    content.replaceChildren(form('Ver atendimentos', [
+      el('p', {}, 'Se houver agendamentos para esse número, você receberá um código pelo WhatsApp.'),
+      field('Código de seis dígitos', input('codigo', {
+        required: true, pattern: '[0-9]{6}', maxlength: 6, inputmode: 'numeric', autocomplete: 'one-time-code',
+      })),
+      button('Solicitar outro código', () => showHistory(shop), 'secundario'),
+    ], async data => {
+      const rows = await db.rpc('barber_historico_verificar', { p_desafio: desafio, p_codigo: data.codigo }, false);
+      if (!rows) throw new Error('Código incorreto ou vencido. Confira o código ou solicite outro.');
+      content.replaceChildren(rows.length ? el('ul', {}, rows.map(row =>
+        el('li', {}, row.servico + ' · ' + dateTime(row.inicio) + ' · ' + row.status)))
+        : el('p', {}, 'Nenhum atendimento encontrado.'));
+      if (rows.length === 100) content.append(el('p', {}, 'Mostrando os 100 registros mais recentes.'));
+    }));
+  }));
+}
+
 async function open() {
+  if (managementCode !== null) {
+    await manageReservation(managementCode);
+    return;
+  }
   if (!slug) {
     app.replaceChildren(el('div', { class: 'hero acesso' }, el('h1', {}, 'Agende seu atendimento'),
       section('Encontre sua barbearia',
@@ -23,9 +94,15 @@ async function open() {
       el('p', {}, 'Confira o endereço com a barbearia.')));
     return;
   }
+  if (new URLSearchParams(location.search).has('historico')) {
+    document.title = shop.nome + ' | Meus atendimentos';
+    showHistory(shop);
+    return;
+  }
   document.title = shop.nome + ' | Agendamento';
   app.replaceChildren(el('div', { class: 'hero' }, image(shop.logo, 'Logotipo de ' + shop.nome, 'logo'),
     el('h1', {}, shop.nome),
+    el('a', { href: '?loja=' + encodeURIComponent(slug) + '&historico' }, 'Meus atendimentos'),
     whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre os atendimentos.', 'Fale com a barbearia no WhatsApp')));
   if (shop.fotos.length) app.append(el('div', { class: 'galeria' },
     shop.fotos.map(path => image(path, 'Foto da barbearia ' + shop.nome))));
@@ -43,6 +120,10 @@ async function open() {
   const dates = el('div', {class:'datas-visuais'});
   const slots = el('div', {class:'horarios-visuais'});
   const total = el('div', {class:'total-reserva', role:'status'});
+  const payment = select('forma_pagamento', []);
+  payment.required = true;
+  let acceptsPix = null;
+
   const serviceCards = el('div', {class:'horarios-visuais'});
   const personCards = el('div', {class:'horarios-visuais'});
   function choices(container, control, options) {
@@ -52,6 +133,16 @@ async function open() {
     choices(serviceCards,service,shop.servicos.map(r=>[r.id,r.nome+' · '+currency(r.preco)+' · '+r.minutos+' min']));
     choices(personCards,person,shop.profissionais.map(r=>[r.id,r.nome]));
     const selected=shop.servicos.find(r=>r.id===service.value);
+    const pixAvailable = Boolean(shop.aceita_pix && Number(selected?.preco) > 0);
+    if (pixAvailable !== acceptsPix) {
+      const chosen = payment.value;
+      const options = [['', 'Selecione a forma de pagamento']];
+      if (pixAvailable) options.push(['pix', 'Pagar agora via Pix']);
+      options.push(['no_dia', 'Pagar no estabelecimento']);
+      payment.replaceChildren(...options.map(([value, label]) => el('option', { value }, label)));
+      payment.value = chosen === 'pix' && !pixAvailable ? '' : chosen;
+      acceptsPix = pixAvailable;
+    }
     total.textContent=selected?'Total: '+currency(selected.preco)+' · '+selected.minutos+' min':'';
     for(const b of dates.children) b.setAttribute('aria-pressed',String(b.dataset.date===day.value));
     slots.replaceChildren();
@@ -123,6 +214,8 @@ async function open() {
       field('Seu WhatsApp com DDI e DDD', input('telefone', {
         type: 'tel', required: true, autocomplete: 'tel', placeholder: '5511999999999',
       })),
+      total,
+      field('Forma de pagamento', payment),
     ], async data => {
       if (!data.horario) throw new Error('Selecione um horário disponível.');
       saving = true;
@@ -130,13 +223,23 @@ async function open() {
         const reservation = await db.rpc('barber_reservar', {
           p_slug: slug, p_profissional: data.profissional, p_servico: data.servico,
           p_inicio: data.horario, p_cliente: data.nome, p_telefone: digits(data.telefone),
+          p_forma_pagamento: data.forma_pagamento,
         }, false);
         clearInterval(timer);
         generation++;
         booking.replaceWith(section('Horário reservado',
           el('p', {}, dateTime(reservation.inicio) + ' · ' + currency(reservation.preco)),
           el('p', {}, 'Código da reserva: ' + reservation.id),
-          reservation.pix && Number(reservation.preco) > 0 ? el('div', {},
+          reservation.codigo_gestao ? el('a', {
+            href: './index.html#reserva=' + encodeURIComponent(reservation.codigo_gestao),
+            onclick: event => {
+              event.preventDefault();
+              location.href = event.currentTarget.href;
+              location.reload();
+            },
+          }, 'Gerenciar meu agendamento') : null,
+          reservation.forma_pagamento === 'no_dia' ? el('p', {}, 'Pagamento no estabelecimento.') : null,
+          reservation.pix ? el('div', {},
             el('p', {}, 'Transfira o valor para a chave Pix da barbearia. A equipe confirma o pagamento após conferir o recebimento.'),
             el('p', { class: 'pix' }, reservation.pix),
             button('Copiar chave Pix', () => run(async () => {
@@ -152,7 +255,6 @@ async function open() {
         saving = false;
       }
     }));
-  booking.querySelector('form').lastElementChild.before(total);
   app.append(booking);
   paint();
   for (const control of [service, person, day]) {

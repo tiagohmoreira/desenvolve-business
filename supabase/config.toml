@@ -1,2 +1,5 @@
 [functions.clinic-historico-codigo]
 verify_jwt = true
+
+[functions.barber-historico-codigo]
+verify_jwt = true
