@@ -225,31 +225,29 @@ async function companyPanel(container, company) {
       day.value = dateKey(target);
       day.dispatchEvent(new Event('change'));
     };
-    const grid = el('div', { class: 'calendario-dias' },
-      ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(label =>
-        el('span', { class: 'calendario-semana' }, label)));
-    for (let index = 0; index < first.getUTCDay(); index++) {
-      grid.append(el('span', { 'aria-hidden': 'true' }));
-    }
-    for (let cursor = new Date(first); cursor < nextMonth; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
-      const key = dateKey(cursor);
-      const count = counts.get(key) || 0;
+    const grid = el('div', { class: 'horarios-visuais' });
+    for (const [key, count] of [...counts.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      const date = new Date(key + 'T12:00:00-03:00');
+      const weekday = new Intl.DateTimeFormat('pt-BR', {
+        weekday: 'short', timeZone: 'America/Sao_Paulo',
+      }).format(date);
       grid.append(el('button', {
-        type: 'button', class: 'escolha calendario-dia' + (count ? ' com-atendimentos' : ''),
+        type: 'button', class: 'escolha calendario-dia com-atendimentos',
         'aria-pressed': String(day.value === key),
         'aria-label': displayDate(key) + ', ' + count + (count === 1 ? ' atendimento' : ' atendimentos'),
         onclick: () => {
           day.value = key;
           day.dispatchEvent(new Event('change'));
         },
-      }, el('strong', {}, String(cursor.getUTCDate())),
-      count ? el('small', {}, count + (count === 1 ? ' atend.' : ' atend.')) : null));
+      }, el('small', {}, weekday), el('strong', {}, key.slice(8)),
+      el('small', {}, count + (count === 1 ? ' atendimento' : ' atendimentos'))));
     }
+    if (!counts.size) grid.append(el('p', {}, 'Nenhum atendimento agendado neste mês.'));
     calendar.replaceChildren(el('div', { class: 'linha' },
       button('Mês anterior', () => moveMonth(-1), 'secundario'),
       el('strong', { role: 'status' }, title),
       button('Próximo mês', () => moveMonth(1), 'secundario')),
-      el('p', {}, 'Dias destacados têm atendimentos. Toque em uma data para ver os horários.'), grid);
+      el('p', {}, 'Toque em uma data para ver os horários dos atendimentos.'), grid);
   }
   const refreshAgenda = async () => {
     const request = ++agendaRequest;
