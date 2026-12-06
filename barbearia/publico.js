@@ -1,4 +1,4 @@
-import { db } from '../core/supabase.js';
+import { db } from '../core/supabase.js?v=melhorias-20261206';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, time, whatsapp } from '../core/ui.js';
 
 const slug = new URLSearchParams(location.search).get('loja');
