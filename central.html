@@ -39,12 +39,27 @@ async function render() {
     cards.replaceChildren(...visible.map(company => {
       const request = requests.find(row => row.empresa_id === company.id);
       const choice = planOptions(company.plano);
+      const planControl = select('plano', choice.options, choice.selected);
+      const trialDays = input('dias_teste', { type: 'number', min: 1, max: 365, value: 7, required: true });
+      const trialUntil = el('p', { role: 'status' });
+      function trialExpiry() {
+        const end = new Date(today + 'T12:00:00-03:00');
+        end.setUTCDate(end.getUTCDate() + Number(trialDays.value));
+        return dateKey(end);
+      }
+      function updateTrialDate() {
+        trialUntil.textContent = trialDays.validity.valid
+          ? 'Teste com acesso público até ' + trialExpiry().split('-').reverse().join('/')
+          : 'Informe de 1 a 365 dias.';
+      }
+      trialDays.addEventListener('input', updateTrialDate);
+      updateTrialDate();
       return section(company.nome,
         el('p', {}, segments[company.key] + ' · ' + status(company) + ' · ' + company.slug),
         request ? el('p', {}, 'Upgrade solicitado para ' +
           (currentPlan(request.plano)?.name || request.plano)) : null,
         form('Salvar assinatura', [
-          field('Plano mensal', select('plano', choice.options, choice.selected)),
+          field('Plano mensal', planControl),
           field('Vencimento', input('vence_em', { type: 'date', value: company.vence_em })),
           field('Ativar agendamento público', input('ativa', { type: 'checkbox', checked: company.ativa })),
         ], async data => {
@@ -58,7 +73,20 @@ async function render() {
           }
           await render();
           notify('Assinatura atualizada.');
-        }));
+        }),
+        el('details', {}, el('summary', {}, 'Liberar teste grátis'),
+          form('Liberar teste grátis', [
+            field('Quantidade de dias', trialDays), trialUntil,
+            el('p', {}, 'Usa o plano escolhido acima. O acesso termina ao final da data indicada.'),
+          ], async () => {
+            await db.rpc(company.key + '_admin_salvar', {
+              p_empresa: company.id, p_plano: planControl.value,
+              p_ativa: true, p_vence_em: trialExpiry(),
+            });
+            await render();
+            notify('Período de teste liberado.');
+          })));
+
     }));
     if (!visible.length) cards.append(el('p', {}, 'Nenhuma empresa encontrada.'));
   }
