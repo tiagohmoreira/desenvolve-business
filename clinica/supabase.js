@@ -56,6 +56,9 @@ async function database(path, options = {}, authenticated = true) {
 }
 
 export const db = {
+  requestHistoryCode(slug, telefone) {
+    return request('/functions/v1/clinic-historico-codigo', { method: 'POST', body: { slug, telefone } });
+  },
   get session() { return session; },
   async login(email, password) {
     return save(await request('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));
