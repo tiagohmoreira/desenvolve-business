@@ -1,21 +1,92 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Central administrativa | Desenvolve Business</title><link rel="stylesheet" href="clinica/tema.css"></head><body><header><div><a href="index.html" class="marca">Desenvolve Business</a><span>Central administrativa</span></div></header><p id="mensagem" role="status" aria-live="polite"></p><main>Carregando…</main><script type="module">
-import {db} from './clinica/supabase.js';
-import {access} from './clinica/acesso.js';
-import {app,dateKey,el,field,form,input,notify,section,select} from './core/ui.js';
-const segments={clinic:'Clínicas',barber:'Barbearias'};
-let filter='',search='',state='';
-async function render(){
-const lists=await Promise.all(Object.keys(segments).map(async k=>(await db.rpc(k+'_admin_listar')).map(c=>({...c,k}))));
-const all=lists.flat(),today=dateKey(new Date());
-const status=c=>!c.ativa?'Inativa':c.vence_em&&c.vence_em<today?'Vencida':'Ativa';
-app.querySelector('#central')?.remove();
-const cards=el('div',{class:'grid'});
-function draw(){const visible=all.filter(c=>(!filter||c.k===filter)&&(!state||status(c)===state)&&c.nome.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
-cards.replaceChildren(...visible.map(c=>section(c.nome,el('p',{},segments[c.k]+' · '+status(c)+' · '+c.slug),form('Salvar assinatura',[field('Plano',input('plano',{required:true,maxlength:80,value:c.plano})),field('Vencimento',input('vence_em',{type:'date',value:c.vence_em})),field('Ativar agendamento público',input('ativa',{type:'checkbox',checked:c.ativa}))],async d=>{await db.rpc(c.k+'_admin_salvar',{p_empresa:c.id,p_plano:d.plano,p_ativa:!!d.ativa,p_vence_em:d.vence_em||null});await render();notify('Assinatura atualizada.');}))));
-if(!visible.length)cards.append(el('p',{},'Nenhuma empresa encontrada.'));}
-const q=input('busca',{type:'search',placeholder:'Nome da empresa',value:search,oninput:e=>{search=e.target.value;draw();}});
-const f=select('segmento',[['','Todos os segmentos'],...Object.entries(segments)],filter);f.required=false;f.onchange=e=>{filter=e.target.value;draw();};
-const s=select('situacao',[['','Todas as situações'],...['Ativa','Inativa','Vencida'].map(x=>[x,x])],state);s.required=false;s.onchange=e=>{state=e.target.value;draw();};
-app.append(el('div',{id:'central',class:'hero'},el('h1',{},'Central administrativa'),el('p',{},'Empresas e assinaturas integradas. Automotivo e alimentação ainda não possuem assinaturas integradas nesta central.'),el('div',{class:'grid'},section('Total',el('h2',{},String(all.length))),...['Ativa','Inativa','Vencida'].map(x=>section(x,el('h2',{},String(all.filter(c=>status(c)===x).length))))),section('Filtros',field('Buscar empresa',q),field('Segmento',f),field('Situação',s)),cards));draw();}
-access('Central administrativa',render);
-</script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Central administrativa | Desenvolve Business</title>
+  <link rel="stylesheet" href="clinica/tema.css">
+</head>
+<body>
+  <header><div><a href="index.html" class="marca">Desenvolve Business</a><span>Central administrativa</span></div></header>
+  <p id="mensagem" role="status" aria-live="polite"></p>
+  <main>Carregando…</main>
+  <script type="module">
+import { db } from './clinica/supabase.js';
+import { access } from './clinica/acesso.js';
+import { app, dateKey, el, field, form, input, notify, section, select } from './core/ui.js';
+import { currentPlan, planOptions } from './core/planos.js?v=20261206';
+
+const segments = { clinic: 'Clínicas', barber: 'Barbearias' };
+let filter = '', search = '', state = '';
+
+async function render() {
+  const [lists, requests] = await Promise.all([
+    Promise.all(Object.keys(segments).map(async key =>
+      (await db.rpc(key + '_admin_listar')).map(company => ({ ...company, key })))),
+    db.list('business_upgrade_solicitacoes', { order: 'criado_em' }),
+  ]);
+  const all = lists.flat(), today = dateKey(new Date());
+  const status = company => !company.ativa ? 'Inativa' :
+    company.vence_em && company.vence_em < today ? 'Vencida' : 'Ativa';
+  app.querySelector('#central')?.remove();
+  const cards = el('div', { class: 'grid' });
+
+  function draw() {
+    const visible = all.filter(company =>
+      (!filter || company.key === filter) &&
+      (!state || status(company) === state) &&
+      company.nome.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
+    cards.replaceChildren(...visible.map(company => {
+      const request = requests.find(row => row.empresa_id === company.id);
+      const choice = planOptions(company.plano);
+      return section(company.nome,
+        el('p', {}, segments[company.key] + ' · ' + status(company) + ' · ' + company.slug),
+        request ? el('p', {}, 'Upgrade solicitado para ' +
+          (currentPlan(request.plano)?.name || request.plano)) : null,
+        form('Salvar assinatura', [
+          field('Plano mensal', select('plano', choice.options, choice.selected)),
+          field('Vencimento', input('vence_em', { type: 'date', value: company.vence_em })),
+          field('Ativar agendamento público', input('ativa', { type: 'checkbox', checked: company.ativa })),
+        ], async data => {
+          await db.rpc(company.key + '_admin_salvar', {
+            p_empresa: company.id, p_plano: data.plano,
+            p_ativa: !!data.ativa, p_vence_em: data.vence_em || null,
+          });
+          if (request?.plano === data.plano) {
+            await db.mutate('business_upgrade_solicitacoes', 'DELETE',
+              { empresa_id: 'eq.' + company.id, plano: 'eq.' + data.plano });
+          }
+          await render();
+          notify('Assinatura atualizada.');
+        }));
+    }));
+    if (!visible.length) cards.append(el('p', {}, 'Nenhuma empresa encontrada.'));
+  }
+
+  const query = input('busca', {
+    type: 'search', placeholder: 'Nome da empresa', value: search,
+    oninput: event => { search = event.target.value; draw(); },
+  });
+  const segment = select('segmento', [['', 'Todos os segmentos'], ...Object.entries(segments)], filter);
+  segment.required = false;
+  segment.onchange = event => { filter = event.target.value; draw(); };
+  const situation = select('situacao',
+    [['', 'Todas as situações'], ...['Ativa', 'Inativa', 'Vencida'].map(value => [value, value])], state);
+  situation.required = false;
+  situation.onchange = event => { state = event.target.value; draw(); };
+
+  app.append(el('div', { id: 'central', class: 'hero' },
+    el('h1', {}, 'Central administrativa'),
+    el('p', {}, 'Empresas e assinaturas integradas. Automotivo e alimentação ainda não possuem assinaturas integradas nesta central.'),
+    el('div', { class: 'grid' },
+      section('Total', el('h2', {}, String(all.length))),
+      ...['Ativa', 'Inativa', 'Vencida'].map(value => section(value,
+        el('h2', {}, String(all.filter(company => status(company) === value).length))))),
+    section('Filtros', field('Buscar empresa', query), field('Segmento', segment), field('Situação', situation)),
+    cards));
+  draw();
+}
+access('Central administrativa', render);
+  </script>
+</body>
+</html>
