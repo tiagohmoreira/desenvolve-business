@@ -1,4 +1,4 @@
-import { db } from '../core/supabase.js';
+import { db } from '../core/supabase.js?v=melhorias-20261206';
 import {
   app, button, currency, dateKey, dateTime, digits, el, field, form,
   input, notify, run, section, select, whatsapp,
