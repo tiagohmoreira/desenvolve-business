@@ -1,0 +1,2 @@
+[functions.clinic-historico-codigo]
+verify_jwt = true
