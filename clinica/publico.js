@@ -44,6 +44,36 @@ async function manageReservation(code) {
   await refresh();
 }
 
+function showHistory(shop) {
+  const back = el('a', { href: './index.html?loja=' + encodeURIComponent(slug) }, 'Voltar para a agenda');
+  const content = el('div');
+  app.replaceChildren(section('Meus atendimentos', el('p', {}, shop.nome), back, content));
+  content.append(form('Enviar código', [
+    el('p', {}, 'Informe o mesmo WhatsApp que você usou no agendamento.'),
+    field('Seu WhatsApp com DDI e DDD', input('telefone', {
+      type: 'tel', required: true, autocomplete: 'tel', placeholder: '5511999999999',
+    })),
+  ], async data => {
+    const phone = digits(data.telefone);
+    if (!/^[1-9]\d{9,14}$/.test(phone)) throw new Error('Confira o WhatsApp com DDI e DDD.');
+    const { desafio } = await db.requestHistoryCode(slug, phone);
+    content.replaceChildren(form('Ver atendimentos', [
+      el('p', {}, 'Se houver agendamentos para esse número, você receberá um código pelo WhatsApp.'),
+      field('Código de seis dígitos', input('codigo', {
+        required: true, pattern: '[0-9]{6}', maxlength: 6, inputmode: 'numeric', autocomplete: 'one-time-code',
+      })),
+      button('Solicitar outro código', () => showHistory(shop), 'secundario'),
+    ], async data => {
+      const rows = await db.rpc('clinic_historico_verificar', { p_desafio: desafio, p_codigo: data.codigo }, false);
+      if (!rows) throw new Error('Código incorreto ou vencido. Confira o código ou solicite outro.');
+      content.replaceChildren(rows.length ? el('ul', {}, rows.map(row =>
+        el('li', {}, row.servico + ' · ' + dateTime(row.inicio) + ' · ' + row.status)))
+        : el('p', {}, 'Nenhum atendimento encontrado.'));
+      if (rows.length === 100) content.append(el('p', {}, 'Mostrando os 100 registros mais recentes.'));
+    }));
+  }));
+}
+
 async function open() {
   if (managementCode !== null) {
     await manageReservation(managementCode);
@@ -64,9 +94,15 @@ async function open() {
       el('p', {}, 'Confira o endereço com a clinica.')));
     return;
   }
+  if (new URLSearchParams(location.search).has('historico')) {
+    document.title = shop.nome + ' | Meus atendimentos';
+    showHistory(shop);
+    return;
+  }
   document.title = shop.nome + ' | Agendamento';
   app.replaceChildren(el('div', { class: 'hero' }, image(shop.logo, 'Logotipo de ' + shop.nome, 'logo'),
     el('h1', {}, shop.nome),
+    el('a', { href: '?loja=' + encodeURIComponent(slug) + '&historico' }, 'Meus atendimentos'),
     whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre os atendimentos.', 'Fale com a clinica no WhatsApp')));
   if (shop.fotos.length) app.append(el('div', { class: 'galeria' },
     shop.fotos.map(path => image(path, 'Foto da clinica ' + shop.nome))));
