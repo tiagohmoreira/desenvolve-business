@@ -3,6 +3,7 @@ import {
   app, button, currency, dateKey, dateTime, digits, el, field, form,
   input, notify, run, section, select, whatsapp,
 } from '../core/ui.js';
+import { planHeader, planCards } from '../core/planos.js?v=20261206';
 import { access } from './acesso.js';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map((name, index) => [String(index), name]);
@@ -25,7 +26,8 @@ async function render() {
   const owned = companies.filter(company => profiles.some(profile => profile.empresa_id === company.id));
   const company = owned.find(row => row.id === selectedCompany) || owned[0];
   selectedCompany = company?.id;
-  const container = el('div', { id: 'painel', class: 'hero' }, el('h1', {}, 'Painel da barbearia'));
+  const container = el('div', { id: 'painel', class: 'hero painel-profissional' },
+    company ? null : el('h1', {}, 'Painel da barbearia'));
   const create = form('Cadastrar barbearia', [
     field('Nome da barbearia', input('nome', { required: true, minlength: 2, maxlength: 150 })),
     field('Endereço de agendamento', input('slug', {
@@ -37,9 +39,9 @@ async function render() {
     await render();
     notify('Barbearia cadastrada. A administração geral pode ativar a assinatura.');
   });
-  container.append(owned.length
+  const registration = owned.length
     ? el('details', {}, el('summary', {}, 'Cadastrar outra barbearia'), create)
-    : section('Cadastre sua barbearia', create));
+    : section('Cadastre sua barbearia', create);
 
   if (company) {
     if (owned.length > 1) {
@@ -52,6 +54,7 @@ async function render() {
     }
     await companyPanel(container, company);
   }
+  container.append(registration);
   app.querySelector('#painel')?.remove();
   app.append(container);
 }
@@ -65,9 +68,14 @@ async function companyPanel(container, company) {
   ]);
   const profile = profiles[0];
   const logoSrc = db.media(profile.logo);
-  container.prepend(el('div', {class:'identidade-empresa'}, logoSrc ? el('img', {src:logoSrc,alt:'Logomarca de '+company.nome,class:'logo'}) : null, el('h1',{},company.nome), el('a',{href:'#identidade'},'Personalizar logomarca')));
   const subscription = subscriptions[0];
   const active = subscription.ativa && (!subscription.vence_em || subscription.vence_em >= dateKey(new Date()));
+  const logo = logoSrc ? el('img', { src: logoSrc, alt: 'Logomarca de ' + company.nome, class: 'logo' }) : null;
+  container.prepend(planHeader(company, subscription, active, logo));
+  const requests = await db.list('business_upgrade_solicitacoes', { ...tenant });
+  const plansSection = section('Escolha seu plano', planCards(subscription, requests[0], db, company.id));
+  plansSection.id = 'planos';
+  plansSection.className = 'painel-planos';
   const publicLink = new URL('index.html', location.href);
   publicLink.searchParams.set('loja', profile.slug);
   const save = async (table, data, id) => {
@@ -82,11 +90,9 @@ async function companyPanel(container, company) {
     notify('Registro removido.');
   });
 
-  container.append(section(company.nome,
-    el('p', {}, subscription.plano + ' · ' + (active ? 'Ativa' : 'Agendamento público indisponível') +
-      (subscription.vence_em ? ' · vence em ' + displayDate(subscription.vence_em) : '')),
-    el('a', { href: publicLink.href, target: '_blank', rel: 'noopener' }, 'Abrir página pública de agendamento'),
-    el('p', {}, publicLink.href)));
+  const publicPage = el('div', { class: 'painel-link-publico linha' },
+    el('a', { href: publicLink.href, target: '_blank', rel: 'noopener' }, 'Abrir página de agendamento'),
+    subscription.vence_em ? el('small', {}, 'Vencimento em ' + displayDate(subscription.vence_em)) : null);
 
   function profileControls() {
     return [
@@ -192,6 +198,7 @@ async function companyPanel(container, company) {
         button('Remover ausência', () => remove('ausencias', row.id), 'secundario'))))) : el('p', {}, 'Cadastre um profissional para configurar a agenda.'));
 
   const agenda = section('Agendamentos');
+  agenda.className = 'painel-agenda';
   const day = input('data', { type: 'date', required: true, value: agendaDate });
   const appointments = el('div');
   const calendar = el('div', { class: 'calendario-agenda' });
@@ -306,7 +313,8 @@ async function companyPanel(container, company) {
   });
   agenda.append(calendar, el('div', { class: 'linha' }, field('Data', day),
     button('Atualizar agenda', () => run(refreshAgenda), 'secundario')), appointments);
-  container.append(agenda, el('div', { class: 'grid' }, people, catalog), schedule, branding);
+  container.append(publicPage, agenda, plansSection,
+    el('div', { class: 'grid' }, people, catalog), schedule, branding);
   container.append(section('WhatsApp Business',
     el('p', {}, 'Número cadastrado: ' + (profile.whatsapp || 'Não informado')),
     el('p', {}, 'Para receber mensagens dos clientes, informe o WhatsApp da barbearia com DDI e DDD em Identidade e pagamentos e clique em Salvar perfil.'),
