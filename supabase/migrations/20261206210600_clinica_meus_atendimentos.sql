@@ -15,13 +15,12 @@ revoke all on clinic_private.historico_codigos from public, anon, authenticated;
 create index clinic_historico_codigos_limite_idx
   on clinic_private.historico_codigos (empresa_id, telefone, criado_em desc);
 
-create function public.clinic_historico_emitir(p_slug text,p_telefone text,p_codigo text)
+create function public.clinic_historico_emitir(p_slug text,p_telefone text,p_codigo text,p_desafio uuid)
 returns uuid language plpgsql security definer set search_path to '' as $$
 declare
   empresa uuid;
-  desafio uuid := gen_random_uuid();
 begin
-  if coalesce(p_telefone,'') !~ '^[1-9][0-9]{9,14}$'
+  if p_desafio is null or coalesce(p_telefone,'') !~ '^[1-9][0-9]{9,14}$'
     or coalesce(p_codigo,'') !~ '^[0-9]{6}$' then return null; end if;
   select p.empresa_id into empresa
     from public.clinic_perfis p join public.clinic_assinaturas a using (empresa_id)
@@ -39,8 +38,8 @@ begin
   update clinic_private.historico_codigos set usado=true
     where empresa_id=empresa and telefone=p_telefone and not usado;
   insert into clinic_private.historico_codigos (id,empresa_id,telefone,segredo)
-    values (desafio,empresa,p_telefone,sha256(convert_to(desafio::text || ':' || p_codigo,'UTF8')));
-  return desafio;
+    values (p_desafio,empresa,p_telefone,sha256(convert_to(p_desafio::text || ':' || p_codigo,'UTF8')));
+  return p_desafio;
 end
 $$;
 
@@ -78,8 +77,8 @@ returns jsonb language sql set search_path to '' as $$
   select clinic_private.historico_verificar(p_desafio,p_codigo)
 $$;
 
-revoke execute on function public.clinic_historico_emitir(text,text,text) from public,anon,authenticated;
-grant execute on function public.clinic_historico_emitir(text,text,text) to service_role;
+revoke execute on function public.clinic_historico_emitir(text,text,text,uuid) from public,anon,authenticated;
+grant execute on function public.clinic_historico_emitir(text,text,text,uuid) to service_role;
 revoke execute on function clinic_private.historico_verificar(uuid,text),
   public.clinic_historico_verificar(uuid,text) from public;
 grant execute on function clinic_private.historico_verificar(uuid,text),
