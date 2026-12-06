@@ -194,12 +194,74 @@ async function companyPanel(container, company) {
   const agenda = section('Agendamentos');
   const day = input('data', { type: 'date', required: true, value: agendaDate });
   const appointments = el('div');
+  const calendar = el('div', { class: 'calendario-agenda' });
+  let agendaRequest = 0;
+  async function refreshCalendar(request) {
+    const month = day.value.slice(0, 7);
+    const first = new Date(month + '-01T12:00:00-03:00');
+    const nextMonth = new Date(first);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+    const counts = new Map();
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const rows = await db.list('clinic_agendamentos', {
+        ...tenant, select: 'id,inicio', cancelado: 'eq.false', order: 'inicio,id',
+        and: '(inicio.gte.' + month + '-01T00:00:00-03:00,inicio.lt.' + dateKey(nextMonth) + 'T00:00:00-03:00)',
+        limit: pageSize, offset,
+      });
+      if (request !== agendaRequest) return;
+      for (const row of rows) {
+        const key = dateKey(new Date(row.inicio));
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      if (rows.length < pageSize) break;
+    }
+    const title = new Intl.DateTimeFormat('pt-BR', {
+      month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo',
+    }).format(first);
+    const moveMonth = direction => {
+      const target = new Date(first);
+      target.setUTCMonth(target.getUTCMonth() + direction);
+      day.value = dateKey(target);
+      day.dispatchEvent(new Event('change'));
+    };
+    const grid = el('div', { class: 'calendario-dias' },
+      ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(label =>
+        el('span', { class: 'calendario-semana' }, label)));
+    for (let index = 0; index < first.getUTCDay(); index++) {
+      grid.append(el('span', { 'aria-hidden': 'true' }));
+    }
+    for (let cursor = new Date(first); cursor < nextMonth; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+      const key = dateKey(cursor);
+      const count = counts.get(key) || 0;
+      grid.append(el('button', {
+        type: 'button', class: 'escolha calendario-dia' + (count ? ' com-atendimentos' : ''),
+        'aria-pressed': String(day.value === key),
+        'aria-label': displayDate(key) + ', ' + count + (count === 1 ? ' atendimento' : ' atendimentos'),
+        onclick: () => {
+          day.value = key;
+          day.dispatchEvent(new Event('change'));
+        },
+      }, el('strong', {}, String(cursor.getUTCDate())),
+      count ? el('small', {}, count + (count === 1 ? ' atend.' : ' atend.')) : null));
+    }
+    calendar.replaceChildren(el('div', { class: 'linha' },
+      button('Mês anterior', () => moveMonth(-1), 'secundario'),
+      el('strong', { role: 'status' }, title),
+      button('Próximo mês', () => moveMonth(1), 'secundario')),
+      el('p', {}, 'Dias destacados têm atendimentos. Toque em uma data para ver os horários.'), grid);
+  }
   const refreshAgenda = async () => {
+    const request = ++agendaRequest;
+    appointments.replaceChildren(el('p', { role: 'status' }, 'Consultando agendamentos…'));
+    await refreshCalendar(request);
+    if (request !== agendaRequest) return;
     const next = new Date(day.value + 'T12:00:00-03:00');
     next.setUTCDate(next.getUTCDate() + 1);
     const rows = await db.list('clinic_agendamentos', {
       ...tenant, order: 'inicio', and: '(inicio.gte.' + day.value + 'T00:00:00-03:00,inicio.lt.' + dateKey(next) + 'T00:00:00-03:00)',
     });
+    if (request !== agendaRequest) return;
     appointments.replaceChildren(...(rows.length ? rows.map(row => {
       const service = services.find(item => item.id === row.servico_id)?.nome;
       const person = staff.find(item => item.id === row.profissional_id)?.nome;
@@ -244,7 +306,7 @@ async function companyPanel(container, company) {
     agendaDate = day.value;
     run(refreshAgenda);
   });
-  agenda.append(el('div', { class: 'linha' }, field('Data', day),
+  agenda.append(calendar, el('div', { class: 'linha' }, field('Data', day),
     button('Atualizar agenda', () => run(refreshAgenda), 'secundario')), appointments);
   container.append(agenda, el('div', { class: 'grid' }, people, catalog), schedule, branding);
   container.append(section('WhatsApp Business',
