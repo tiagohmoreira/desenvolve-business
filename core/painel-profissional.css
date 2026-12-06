@@ -1,0 +1,59 @@
+/* Painéis de empresas */
+body:has(.painel-profissional) { background: radial-gradient(ellipse at 10% 0%, #24221c44, transparent 55%), #0b0c0c; }
+body:has(.painel-profissional) > header { border: 0; }
+body:has(.painel-profissional) > header > div { padding-bottom: 0; }
+body:has(.painel-profissional) > header .marca { text-transform: none; letter-spacing: -.025em; font-size: 1.1rem; color: #faf9f6; }
+body:has(.painel-profissional) > header span { display: none; }
+.painel-profissional { padding-top: 1.7rem; }
+.painel-profissional h1, .painel-profissional h2, .painel-profissional h3 { font-family: inherit; font-weight: 700; letter-spacing: -.035em; }
+.painel-profissional h2 { font-size: clamp(1.6rem, 3.8vw, 2.25rem); margin-bottom: 1.5rem; }
+.painel-identidade { display: flex; justify-content: space-between; align-items: center; gap: 2rem; padding-bottom: 2rem; margin-bottom: 1.4rem; border-bottom: 1px solid #615b4a; }
+.painel-empresa { display: flex; align-items: center; gap: 1.4rem; min-width: 0; }
+.painel-empresa h1 { font-size: clamp(2rem, 4.8vw, 3.9rem); margin-bottom: .5rem; overflow-wrap: anywhere; }
+.painel-empresa .logo { max-width: 130px; height: 110px; margin: 0; object-fit: contain; }
+.personalizar-marca { font-size: .8rem; color: #bfb9ae; }
+.painel-assinatura { flex: 0 0 auto; text-align: right; }
+.assinatura-selos { display: flex; justify-content: flex-end; gap: .65rem; flex-wrap: wrap; margin-bottom: .7rem; }
+.assinatura-status, .assinatura-plano { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; border: 1px solid #747778; padding: .35rem 1rem; border-radius: 1rem; font-weight: 650; }
+.assinatura-ponto { width: .75rem; height: .75rem; border-radius: 50%; background: #c99d46; }
+.assinatura-status.ativa .assinatura-ponto { background: #26e839; box-shadow: 0 0 14px #26e83988; animation: assinatura-pulsar 2.4s ease-in-out infinite; }
+.assinatura-plano { background: linear-gradient(120deg, #f5d48d, #dab268 65%, #efd295); color: #171510; border-color: #fae0a6; border-radius: .8rem; }
+.assinatura-preco { color: #f6f5f1; font-size: 1.2rem; margin-bottom: .8rem; }
+.assinatura-preco strong { font-size: clamp(1.8rem, 3vw, 2.5rem); }
+.botao-planos { display: inline-block; padding: .6rem 1.2rem; text-decoration: none; border: 1px solid #e9c778; border-radius: .85rem; color: #fff; font-weight: 650; }
+.painel-link-publico { margin-bottom: 1.5rem; font-size: .9rem; }
+.painel-profissional .painel-agenda, .painel-profissional .painel-planos { padding: 1.4rem 0 2rem; background: transparent; border: 0; border-radius: 0; margin: 0; }
+.painel-profissional .painel-planos { border-top: 1px solid #615b4a; }
+.painel-profissional .calendario-agenda { max-width: none; margin-bottom: 1.5rem; }
+.painel-profissional .calendario-agenda > p { font-size: .8rem; margin-top: .8rem; }
+.painel-profissional .calendario-agenda > .horarios-visuais { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 1rem; margin-top: 1.3rem; }
+.painel-profissional .calendario-dia { min-height: 120px; border-radius: 1rem; background: linear-gradient(135deg, #252728, #151718); border: 1px solid #62615b; padding: 1.1rem; gap: .15rem; text-align: left; }
+.painel-profissional .calendario-dia strong { font-size: 2rem; line-height: 1.1; text-decoration: none; }
+.painel-profissional .calendario-dia small { font-size: .9rem; }
+.painel-profissional .calendario-dia[aria-pressed=true] { background: linear-gradient(125deg, #f7da95, #d5aa5d 65%, #efd398); color: #17150e; border-color: #fce8b3; }
+.painel-profissional .calendario-dia[aria-pressed=true] small { color: #17150e; }
+.painel-profissional .painel-agenda .item { background: linear-gradient(110deg, #242627, #131515); border: 1px solid #62615b; border-radius: 1rem; padding: 1.3rem 1.5rem; margin-top: 1rem; position: relative; }
+.painel-profissional .painel-agenda .item::before { content: ''; position: absolute; left: .6rem; top: 1.5rem; width: 3px; height: 2.5rem; border-radius: 4px; background: #e9c778; }
+.painel-profissional .painel-agenda .item h3 { font-size: 1.2rem; }
+.planos-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.plano-card { border: 1px solid #62615b; border-radius: 1rem; background: linear-gradient(120deg, #252728, #121414); padding: 1.5rem; display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.plano-card h3 { font-size: clamp(1.3rem, 2.7vw, 2rem); margin: 0; }
+.plano-card p { color: #eeeae2; margin: 0; }
+.plano-card .plano-preco strong { font-size: clamp(1.6rem, 3vw, 2.6rem); color: #faf8f3; white-space: nowrap; letter-spacing: -.04em; }
+.plano-card .plano-preco span { font-size: .9rem; }
+.plano-card small { font-size: .8rem; margin-bottom: .4rem; }
+.plano-card.atual { background: linear-gradient(125deg, #f4d590, #d8ae61 65%, #efcf8c); border-color: #ffecbb; color: #17150f; }
+.plano-card.atual p, .plano-card.atual strong, .plano-card.atual small { color: #17150f; }
+.plano-atual { display: block; margin-top: auto; padding: .65rem; border-radius: .7rem; background: #5b421c88; color: white; text-align: center; font-weight: 650; }
+.plano-card button { margin-top: auto; }
+.plano-desenvolvimento { font-size: .72rem; border: 1px solid #ba914b; border-radius: 1rem; color: #e7c787; padding: .2rem .65rem; align-self: flex-start; }
+@keyframes assinatura-pulsar { 50% { box-shadow: 0 0 4px #26e83955; opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .assinatura-status.ativa .assinatura-ponto { animation: none; } }
+@media (max-width: 760px) {
+ .painel-identidade { align-items: flex-start; flex-direction: column; gap: 1.25rem; }
+ .painel-assinatura { text-align: left; width: 100%; }
+ .assinatura-selos { justify-content: flex-start; }
+ .planos-cards { grid-template-columns: 1fr; }
+ .plano-card { min-height: 290px; }
+ .painel-empresa .logo { max-width: 85px; height: 85px; }
+}
