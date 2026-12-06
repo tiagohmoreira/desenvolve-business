@@ -43,6 +43,10 @@ async function open() {
   const dates = el('div', {class:'datas-visuais'});
   const slots = el('div', {class:'horarios-visuais'});
   const total = el('div', {class:'total-reserva', role:'status'});
+  const payment = select('forma_pagamento', []);
+  payment.required = true;
+  let acceptsPix = null;
+
   const serviceCards = el('div', {class:'horarios-visuais'});
   const personCards = el('div', {class:'horarios-visuais'});
   function choices(container, control, options) {
@@ -52,6 +56,16 @@ async function open() {
     choices(serviceCards,service,shop.servicos.map(r=>[r.id,r.nome+' · '+currency(r.preco)+' · '+r.minutos+' min']));
     choices(personCards,person,shop.profissionais.map(r=>[r.id,r.nome]));
     const selected=shop.servicos.find(r=>r.id===service.value);
+    const pixAvailable = Boolean(shop.aceita_pix && Number(selected?.preco) > 0);
+    if (pixAvailable !== acceptsPix) {
+      const chosen = payment.value;
+      const options = [['', 'Selecione a forma de pagamento']];
+      if (pixAvailable) options.push(['pix', 'Pagar agora via Pix']);
+      options.push(['no_dia', 'Pagar no estabelecimento']);
+      payment.replaceChildren(...options.map(([value, label]) => el('option', { value }, label)));
+      payment.value = chosen === 'pix' && !pixAvailable ? '' : chosen;
+      acceptsPix = pixAvailable;
+    }
     total.textContent=selected?'Total: '+currency(selected.preco)+' · '+selected.minutos+' min':'';
     for(const b of dates.children) b.setAttribute('aria-pressed',String(b.dataset.date===day.value));
     slots.replaceChildren();
@@ -123,6 +137,8 @@ async function open() {
       field('Seu WhatsApp com DDI e DDD', input('telefone', {
         type: 'tel', required: true, autocomplete: 'tel', placeholder: '5511999999999',
       })),
+      total,
+      field('Forma de pagamento', payment),
     ], async data => {
       if (!data.horario) throw new Error('Selecione um horário disponível.');
       saving = true;
@@ -130,13 +146,15 @@ async function open() {
         const reservation = await db.rpc('clinic_reservar', {
           p_slug: slug, p_profissional: data.profissional, p_servico: data.servico,
           p_inicio: data.horario, p_cliente: data.nome, p_telefone: digits(data.telefone),
+          p_forma_pagamento: data.forma_pagamento,
         }, false);
         clearInterval(timer);
         generation++;
         booking.replaceWith(section('Horário reservado',
           el('p', {}, dateTime(reservation.inicio) + ' · ' + currency(reservation.preco)),
           el('p', {}, 'Código da reserva: ' + reservation.id),
-          reservation.pix && Number(reservation.preco) > 0 ? el('div', {},
+          reservation.forma_pagamento === 'no_dia' ? el('p', {}, 'Pagamento no estabelecimento.') : null,
+          reservation.pix ? el('div', {},
             el('p', {}, 'Transfira o valor para a chave Pix da clinica. A equipe confirma o pagamento após conferir o recebimento.'),
             el('p', { class: 'pix' }, reservation.pix),
             button('Copiar chave Pix', () => run(async () => {
@@ -152,7 +170,6 @@ async function open() {
         saving = false;
       }
     }));
-  booking.querySelector('form').lastElementChild.before(total);
   app.append(booking);
   paint();
   for (const control of [service, person, day]) {

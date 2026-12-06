@@ -92,7 +92,14 @@ async function companyPanel(container, company) {
     return [
       field('Nome', input('nome', { value: company.nome, required: true, minlength: 2, maxlength: 150 })),
       field('WhatsApp com DDI e DDD', input('whatsapp', { value: profile.whatsapp, type: 'tel', placeholder: '5511999999999' })),
-      field('Chave Pix da clinica', input('pix', { value: profile.pix, maxlength: 150 })),
+      field('Chave Pix da clínica', input('pix', {
+        value: profile.pix, maxlength: 150, 'aria-describedby': 'instrucoes-pix',
+      })),
+      el('div', { id: 'instrucoes-pix' },
+        el('p', {}, profile.pix?.trim() ? 'Chave Pix cadastrada.' : 'Chave Pix ainda não cadastrada.'),
+        el('p', {}, 'Copie no aplicativo do banco a chave Pix da conta da clínica, cole no campo acima e clique em Salvar perfil.'),
+        el('p', {}, 'Ao salvar a chave, a opção Pagar agora via Pix aparece automaticamente nos agendamentos de serviços com valor. Confira o recebimento no banco e clique em Confirmar Pix no agendamento.'),
+        el('p', {}, 'Para desativar a opção Pix, apague a chave e salve o perfil.')),
       field('Novo logotipo (até 3 MB)', input('logo', { type: 'file', accept: imageTypes })),
       profile.logo ? field('Remover logotipo', input('remover_logo', { type: 'checkbox' })) : null,
       field('Adicionar fotos (até seis no total, 3 MB cada)', input('fotos', { type: 'file', accept: imageTypes, multiple: true })),
@@ -196,13 +203,17 @@ async function companyPanel(container, company) {
     appointments.replaceChildren(...(rows.length ? rows.map(row => {
       const service = services.find(item => item.id === row.servico_id)?.nome;
       const person = staff.find(item => item.id === row.profissional_id)?.nome;
+      const paymentMethod = {
+        pix: 'Pix',
+        no_dia: 'No estabelecimento',
+      }[row.forma_pagamento] ?? 'Forma de pagamento não registrada';
       return el('article', { class: 'item' },
         el('h3', {}, dateTime(row.inicio) + ' · ' + row.cliente),
         el('p', {}, service + ' · ' + person + ' · ' + currency(row.preco)),
-        el('p', {}, (row.cancelado ? 'Cancelado' : 'Agendado') + ' · Pix ' + row.pagamento),
+        el('p', {}, (row.cancelado ? 'Cancelado' : 'Agendado') + ' · ' + paymentMethod + ' · Pagamento ' + row.pagamento),
         el('div', { class: 'linha' },
           whatsapp(row.telefone, 'Olá, ' + row.cliente + '! Aqui é da ' + company.nome + '.', 'WhatsApp do cliente'),
-          row.cancelado || row.pagamento === 'confirmado' ? null : button('Confirmar Pix', () => run(async () => {
+          row.cancelado || row.pagamento === 'confirmado' ? null : button(row.forma_pagamento === 'no_dia' ? 'Confirmar pagamento no local' : 'Confirmar Pix', () => run(async () => {
             await db.mutate('clinic_agendamentos', 'PATCH', { ...tenant, id: 'eq.' + row.id }, { pagamento: 'confirmado' });
             await refreshAgenda();
             notify('Pagamento confirmado.');
