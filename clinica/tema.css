@@ -60,3 +60,11 @@ summary { cursor: pointer; color: var(--gold); }
 /* Cartões compactos de procedimentos na agenda pública */
 form > h3:first-child ~ .horarios-visuais:first-of-type {grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:.5rem;align-items:stretch}
 form > h3:first-child ~ .horarios-visuais:first-of-type > .escolha {font-size:.85rem;line-height:1.3;padding:.55rem .65rem;min-height:56px;overflow-wrap:anywhere}
+
+.calendario-agenda { margin-bottom: 1rem; max-width: 640px; }
+.calendario-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
+.calendario-semana { text-align: center; font-size: .8rem; padding: .4rem 0; }
+.calendario-dia { display: grid; align-content: center; gap: .15rem; padding: .4rem .1rem; min-height: 60px; }
+.calendario-dia small { font-size: .65rem; }
+.calendario-dia.com-atendimentos { border-color: var(--gold); }
+.calendario-dia.com-atendimentos strong { text-decoration: underline; text-underline-offset: .2em; }
