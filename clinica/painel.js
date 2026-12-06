@@ -196,13 +196,17 @@ async function companyPanel(container, company) {
     appointments.replaceChildren(...(rows.length ? rows.map(row => {
       const service = services.find(item => item.id === row.servico_id)?.nome;
       const person = staff.find(item => item.id === row.profissional_id)?.nome;
+      const paymentMethod = {
+        pix: 'Pix',
+        no_dia: 'No estabelecimento',
+      }[row.forma_pagamento] ?? 'Forma de pagamento não registrada';
       return el('article', { class: 'item' },
         el('h3', {}, dateTime(row.inicio) + ' · ' + row.cliente),
         el('p', {}, service + ' · ' + person + ' · ' + currency(row.preco)),
-        el('p', {}, (row.cancelado ? 'Cancelado' : 'Agendado') + ' · Pix ' + row.pagamento),
+        el('p', {}, (row.cancelado ? 'Cancelado' : 'Agendado') + ' · ' + paymentMethod + ' · Pagamento ' + row.pagamento),
         el('div', { class: 'linha' },
           whatsapp(row.telefone, 'Olá, ' + row.cliente + '! Aqui é da ' + company.nome + '.', 'WhatsApp do cliente'),
-          row.cancelado || row.pagamento === 'confirmado' ? null : button('Confirmar Pix', () => run(async () => {
+          row.cancelado || row.pagamento === 'confirmado' ? null : button(row.forma_pagamento === 'no_dia' ? 'Confirmar pagamento no local' : 'Confirmar Pix', () => run(async () => {
             await db.mutate('clinic_agendamentos', 'PATCH', { ...tenant, id: 'eq.' + row.id }, { pagamento: 'confirmado' });
             await refreshAgenda();
             notify('Pagamento confirmado.');
