@@ -207,10 +207,12 @@ async function companyPanel(container, company) {
         pix: 'Pix',
         no_dia: 'No estabelecimento',
       }[row.forma_pagamento] ?? 'Forma de pagamento não registrada';
+      const appointmentStatus = row.cancelado ? 'Cancelado' : row.realizado_em ? 'Realizado' : 'Agendado';
+      const canComplete = !row.cancelado && !row.realizado_em && Date.parse(row.inicio) <= Date.now();
       return el('article', { class: 'item' },
         el('h3', {}, dateTime(row.inicio) + ' · ' + row.cliente),
         el('p', {}, service + ' · ' + person + ' · ' + currency(row.preco)),
-        el('p', {}, (row.cancelado ? 'Cancelado' : 'Agendado') + ' · ' + paymentMethod + ' · Pagamento ' + row.pagamento),
+        el('p', {}, appointmentStatus + ' · ' + paymentMethod + ' · Pagamento ' + row.pagamento),
         el('div', { class: 'linha' },
           whatsapp(row.telefone, 'Olá, ' + row.cliente + '! Aqui é da ' + company.nome + '.', 'WhatsApp do cliente'),
           row.cancelado || row.pagamento === 'confirmado' ? null : button(row.forma_pagamento === 'no_dia' ? 'Confirmar pagamento no local' : 'Confirmar Pix', () => run(async () => {
@@ -218,7 +220,18 @@ async function companyPanel(container, company) {
             await refreshAgenda();
             notify('Pagamento confirmado.');
           })),
-          row.cancelado ? null : button('Cancelar atendimento', () => run(async () => {
+          canComplete ? button('Marcar como realizado', event => run(async () => {
+            const action = event.currentTarget;
+            action.disabled = true;
+            try {
+              await db.rpc('clinic_marcar_realizado', { p_empresa: company.id, p_agendamento: row.id });
+              await refreshAgenda();
+              notify('Atendimento marcado como realizado.');
+            } finally {
+              action.disabled = false;
+            }
+          })) : null,
+          row.cancelado || row.realizado_em ? null : button('Cancelar atendimento', () => run(async () => {
             if (!confirm('Cancelar este atendimento e liberar o horário?')) return;
             await db.mutate('clinic_agendamentos', 'PATCH', { ...tenant, id: 'eq.' + row.id }, { cancelado: true });
             await refreshAgenda();
