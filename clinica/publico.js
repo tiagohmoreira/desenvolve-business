@@ -7,7 +7,48 @@ const image = (path, alt, className) => {
   return src ? el('img', { src, alt, class: className, loading: className === 'logo' ? 'eager' : 'lazy' }) : null;
 };
 
+const managementCode = new URLSearchParams(location.hash.slice(1)).get('reserva');
+
+async function manageReservation(code) {
+  const query = (day = null, start = null) => db.rpc('clinic_gerenciar_reserva', {
+    p_codigo: code, p_dia: day, p_inicio: start,
+  }, false);
+  const initial = await query();
+  const current = el('p', {}, initial.servico + ' · ' + dateTime(initial.inicio));
+  const day = input('data', {
+    type: 'date', min: dateKey(new Date()), max: dateKey(new Date(Date.now() + 60 * 86400000)),
+    value: dateKey(new Date(initial.inicio)), required: true,
+  });
+  const slots = select('horario', [['', 'Consultando horários…']]);
+  let request = 0;
+  async function refresh() {
+    const version = ++request;
+    slots.replaceChildren(el('option', { value: '' }, 'Consultando horários…'));
+    if (!day.value || !day.validity.valid) return;
+    const reservation = await query(day.value);
+    if (version !== request) return;
+    slots.replaceChildren(el('option', { value: '' }, reservation.horarios.length
+      ? 'Selecione o novo horário' : 'Sem horários disponíveis'), ...reservation.horarios.map(start =>
+      el('option', { value: start }, time(start))));
+  }
+  const bookingForm = form('Confirmar novo horário', [
+    field('Novo dia', day), field('Novo horário', slots),
+  ], async data => {
+    const updated = await query(null, data.horario);
+    current.textContent = updated.servico + ' · ' + dateTime(updated.inicio);
+    bookingForm.remove();
+    notify('Agendamento alterado.');
+  });
+  day.addEventListener('change', () => run(refresh));
+  app.replaceChildren(section('Gerenciar meu agendamento', current, bookingForm));
+  await refresh();
+}
+
 async function open() {
+  if (managementCode !== null) {
+    await manageReservation(managementCode);
+    return;
+  }
   if (!slug) {
     app.replaceChildren(el('div', { class: 'hero acesso' }, el('h1', {}, 'Agende seu atendimento'),
       section('Encontre sua clinica',
@@ -153,6 +194,14 @@ async function open() {
         booking.replaceWith(section('Horário reservado',
           el('p', {}, dateTime(reservation.inicio) + ' · ' + currency(reservation.preco)),
           el('p', {}, 'Código da reserva: ' + reservation.id),
+          reservation.codigo_gestao ? el('a', {
+            href: './index.html#reserva=' + encodeURIComponent(reservation.codigo_gestao),
+            onclick: event => {
+              event.preventDefault();
+              location.href = event.currentTarget.href;
+              location.reload();
+            },
+          }, 'Gerenciar meu agendamento') : null,
           reservation.forma_pagamento === 'no_dia' ? el('p', {}, 'Pagamento no estabelecimento.') : null,
           reservation.pix ? el('div', {},
             el('p', {}, 'Transfira o valor para a chave Pix da clinica. A equipe confirma o pagamento após conferir o recebimento.'),
