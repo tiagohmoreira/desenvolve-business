@@ -236,7 +236,9 @@ async function companyPanel(container, company) {
   container.append(agenda, el('div', { class: 'grid' }, people, catalog), schedule, branding);
   container.append(section('WhatsApp Business',
     el('p', {}, 'Número cadastrado: ' + (profile.whatsapp || 'Não informado')),
-    el('p', {}, 'Notificações automáticas: integração Meta ainda não disponível. Configure seu número em Identidade e pagamentos.'),
+    el('p', {}, 'Para receber mensagens dos clientes, informe o WhatsApp da clínica com DDI e DDD em Identidade e pagamentos e clique em Salvar perfil.'),
+    el('p', {}, 'O cliente pode abrir Gerenciar meu agendamento na tela de confirmação para escolher outro dia ou horário.'),
+    el('p', {}, 'Envio automático de confirmações: aguardando conexão com a plataforma oficial do WhatsApp Business. Salvar o número habilita o botão de contato da clínica. O disparo automático depende dessa conexão.'),
     el('button', {type:'button', disabled:true}, 'Conectar WhatsApp Business'),
     el('button', {type:'button', disabled:true}, 'Enviar mensagem de teste')));
   await refreshAgenda();
