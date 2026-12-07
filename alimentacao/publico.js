@@ -3,6 +3,9 @@ import { app, button, currency, dateTime, digits, el, field, form, input, notify
 
 import { foodModes, foodTypes, permittedType } from './modalidades.js?v=20261207-modalidades';
 
+import { menuSteps } from './fluxo.js?v=20261207-sequencia';
+import { createDeliveryAddress } from './endereco.js?v=20261207-sequencia';
+
 const slug = new URLSearchParams(location.search).get('loja');
 const trackingCode = new URLSearchParams(location.hash.slice(1)).get('pedido');
 const cartKey = 'food-cart:' + slug;
@@ -106,7 +109,8 @@ async function open() {
       el('div', { class: 'painel-empresa' }, logo ? el('img', { src: logo, alt: shop.nome, class: 'logo' }) : null,
         el('div', {}, el('h1', {}, shop.nome), el('p', {}, modeConfig.label), el('p', {}, shop.aberto ? 'Aberto para pedidos' : 'Fechado para novos pedidos'))),
       whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre o cardápio.', 'Falar com o estabelecimento')));
-  const menu = section('Cardápio', el('p', { class: 'food-aviso-ilustracoes' }, 'Os ícones são ilustrativos. Confira a descrição de cada produto.'));
+  const menu = section('Cardápio');
+  menu.classList.add('food-sequencia');
   const basket = section('Seu pedido');
   basket.id = 'carrinho';
   const lines = el('div');
@@ -115,8 +119,7 @@ async function open() {
     ...(shop.entrega ? [['entrega', 'Entrega']] : []),
     ...(shop.retirada ? [['retirada', 'Retirada no estabelecimento']] : []),
   ]);
-  const address = input('endereco', { autocomplete: 'street-address', maxlength: 500 });
-  const addressField = field('Endereço completo, número, bairro e referência', address);
+  const address = createDeliveryAddress();
   const payment = select('pagamento', []);
   let sending = false;
 
@@ -169,15 +172,13 @@ async function open() {
       ? ['na_entrega', 'Pagar na entrega'] : ['na_retirada', 'Pagar na retirada']);
     payment.replaceChildren(...options.map(([value, label]) => el('option', { value }, label)));
     payment.value = options.some(([value]) => value === oldPayment) ? oldPayment : '';
-    addressField.hidden = mode.value !== 'entrega';
-    address.required = mode.value === 'entrega';
-    address.minLength = mode.value === 'entrega' ? 10 : 0;
+    address.setDelivery(mode.value === 'entrega');
     paintBasket();
   }
   const checkout = form('Confirmar pedido', [
     field('Seu nome', input('nome', { required: true, minlength: 2, maxlength: 100, autocomplete: 'name' })),
     field('Seu WhatsApp com DDI e DDD', input('telefone', { type: 'tel', required: true, autocomplete: 'tel', placeholder: '5511999999999' })),
-    field('Como receber', mode), addressField, field('Forma de pagamento', payment),
+    field('Como receber', mode), address.node, field('Forma de pagamento', payment),
     field('Observações do pedido', el('textarea', { name: 'observacao', maxlength: 500, rows: 3 })),
     summary,
   ], async data => {
@@ -193,7 +194,7 @@ async function open() {
     try {
       await db.rpc('food_pedir', {
         p_slug: slug, p_cliente: data.nome, p_telefone: phone, p_modalidade: data.modalidade,
-        p_endereco: data.endereco || '', p_pagamento: data.pagamento,
+        p_endereco: address.value(), p_pagamento: data.pagamento,
         p_itens: cart.map(line => ({ id: line.id, quantidade: line.quantidade, adicionais: line.adicionais })),
         p_codigo: code, p_total: totals().total, p_observacao: data.observacao,
       }, false);
@@ -205,34 +206,124 @@ async function open() {
     } finally { sending = false; }
   });
   mode.addEventListener('change', updateMode);
-  const categories = [...new Set(shop.itens.map(item => item.categoria))];
-  for (const category of categories) {
-    const grid = el('div', { class: 'grid food-cardapio' });
-    for (const item of shop.itens.filter(row => row.categoria === category)) {
-      const photo = db.media(item.foto);
-      const extras = shop.adicionais.filter(extra => item.adicionais.includes(extra.id));
-      const choices = extras.map(extra => field(extra.nome + ' · + ' + currency(extra.preco),
-        input('adicionais', { type: 'checkbox', value: extra.id })));
-      grid.append(el('article', { class: 'food-produto' },
-        photo ? el('img', { src: photo, alt: item.nome, loading: 'lazy' }) : foodIllustration(item.tipo),
-        el('h3', {}, item.nome), item.tamanho ? el('p', {}, 'Tamanho: ' + item.tamanho) : null, el('p', {}, item.descricao), el('strong', {}, currency(item.preco)),
-        form('Adicionar ao pedido', choices, (_, node) => {
-          if (sending) return;
-          if (cart.length >= 40) throw new Error('Seu pedido já tem 40 itens.');
-          cart.push({ id: item.id, quantidade: 1, adicionais: new FormData(node).getAll('adicionais') });
-          saveCart();
-          paintBasket();
-          notify(item.nome + ' adicionado ao pedido.');
-        })));
-    }
-    menu.append(el('h3', {}, category), grid);
+  const steps = menuSteps(shop.itens, shop.modalidade);
+  let stepIndex = 0;
+  function focusSection(node) {
+    const heading = node.querySelector('h2');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+    node.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  if (!shop.itens.length) menu.append(el('p', {}, 'Nenhum item disponível neste momento.'));
+  function showSummary() {
+    if (sending) return;
+    menu.hidden = true;
+    basket.hidden = false;
+    paintBasket();
+    focusSection(basket);
+  }
+  function showStep(index, choosing = false, focus = true) {
+    if (sending) return;
+    if (!steps.length) {
+      menu.hidden = false;
+      basket.hidden = true;
+      menu.replaceChildren(el('h2', {}, 'Cardápio'), el('p', {}, 'Nenhum item disponível neste momento.'));
+      return;
+    }
+    if (index >= steps.length) { showSummary(); return; }
+    stepIndex = Math.max(0, index);
+    const step = steps[stepIndex];
+    basket.hidden = true;
+    menu.hidden = false;
+    menu.replaceChildren(el('h2', {}, step?.title || 'Cardápio'));
+    if (!step) {
+      menu.replaceChildren(el('h2', {}, 'Cardápio'), el('p', {}, 'Nenhum item disponível neste momento.'));
+      return;
+    }
+    const progress = el('ol', { class: 'food-progresso', 'aria-label': 'Etapas do pedido' },
+      [...steps.map(row => row.title), 'Revisão'].map((title, position) => el('li',
+        { 'aria-current': position === stepIndex ? 'step' : null }, title)));
+    menu.append(progress);
+    const back = () => {
+      if (stepIndex > 0) menu.append(button('Voltar', () => showStep(stepIndex - 1), 'secundario'));
+    };
+    if (step.question && !choosing) {
+      menu.append(el('h3', {}, step.question),
+        el('p', {}, 'Esta escolha é opcional.'),
+        el('div', { class: 'linha' },
+          button('Sim, escolher ' + step.title.toLocaleLowerCase('pt-BR'), () => showStep(stepIndex, true)),
+          button('Não, continuar', () => showStep(stepIndex + 1), 'secundario')));
+      back();
+      if (focus) focusSection(menu);
+      return;
+    }
+    menu.append(el('p', { class: 'food-aviso-ilustracoes' }, 'Os ícones são ilustrativos. Confira a descrição de cada produto.'));
+    const categories = [...new Set(step.items.map(item => item.categoria))];
+    for (const category of categories) {
+      const grid = el('div', { class: 'grid food-cardapio' });
+      for (const item of step.items.filter(row => row.categoria === category)) {
+        const photo = db.media(item.foto);
+        const choose = button('Escolher ' + item.nome, () => configure(item));
+        choose.disabled = !shop.aberto;
+        grid.append(el('article', { class: 'food-produto' },
+          photo ? el('img', { src: photo, alt: item.nome, loading: 'lazy' }) : foodIllustration(item.tipo),
+          el('h3', {}, item.nome),
+          item.tamanho ? el('p', {}, 'Tamanho: ' + item.tamanho) : null,
+          el('p', {}, item.descricao), el('strong', {}, currency(item.preco)), choose));
+      }
+      // Types, rather than category text, separate drinks from main dishes.
+      if (categories.length > 1) menu.append(el('h3', {}, category));
+      menu.append(grid);
+    }
+    if (step.question) menu.append(button('Continuar sem adicionar', () => showStep(stepIndex + 1), 'secundario'));
+    back();
+    if (focus) focusSection(menu);
+  }
+  function configure(item) {
+    if (sending) return;
+    const extras = shop.adicionais.filter(extra => item.adicionais.includes(extra.id));
+    const quantity = input('quantidade', { type: 'number', min: 1, max: 20, value: 1, required: true });
+    const extraControls = extras.map(extra => input('adicionais', { type: 'checkbox', value: extra.id }));
+    const itemTotal = el('p', { class: 'food-status', 'aria-live': 'polite' });
+    function updatePrice() {
+      const additional = extras.reduce((sum, extra, index) => sum + (extraControls[index].checked ? Number(extra.preco) : 0), 0);
+      itemTotal.textContent = 'Total deste item: ' + currency((Number(item.preco) + additional) * Number(quantity.value || 1));
+    }
+    quantity.addEventListener('input', updatePrice);
+    extraControls.forEach(control => control.addEventListener('change', updatePrice));
+    const nextTitle = steps[stepIndex + 1]?.title || 'Revisão';
+    const configuration = form('Adicionar e continuar para ' + nextTitle.toLocaleLowerCase('pt-BR'), [
+      item.tamanho ? el('p', {}, 'Tamanho: ' + item.tamanho) : null,
+      el('p', {}, item.descricao),
+      el('h3', {}, 'Adicionais de ' + item.nome),
+      extras.length ? el('p', {}, 'Escolha os adicionais que desejar.') : el('p', {}, 'Este produto não possui adicionais.'),
+      ...extras.map((extra, index) => field(extra.nome + ' · + ' + currency(extra.preco), extraControls[index])),
+      field('Quantidade', quantity), itemTotal,
+    ], (data, node) => {
+      if (sending) return;
+      if (!shop.aberto) throw new Error('O estabelecimento está fechado para novos pedidos.');
+      if (cart.length >= 40) throw new Error('Seu pedido já tem 40 itens.');
+      const amount = Number(data.quantidade);
+      if (!Number.isInteger(amount) || amount < 1 || amount > 20) throw new Error('Escolha uma quantidade de 1 a 20.');
+      cart.push({ id: item.id, quantidade: amount, adicionais: new FormData(node).getAll('adicionais') });
+      saveCart();
+      paintBasket();
+      showStep(stepIndex + 1);
+      notify(item.nome + ' adicionado ao pedido.');
+    });
+    menu.replaceChildren(el('h2', {}, item.nome), configuration,
+      button('Voltar às opções de ' + steps[stepIndex].title.toLocaleLowerCase('pt-BR'), () => showStep(stepIndex, true), 'secundario'));
+    updatePrice();
+    focusSection(menu);
+  }
   if (!shop.aberto) basket.append(el('p', {}, 'O estabelecimento está fechado para novos pedidos.'));
-  basket.append(lines, checkout);
-  content.append(el('a', { class: 'botao-planos', href: '#carrinho' }, 'Ver meu pedido'), menu, basket);
+  basket.append(lines, button('Adicionar mais produtos', () => showStep(0), 'secundario'),
+    ...steps.filter(step => step.question).map(step => button('Escolher ' + step.title.toLocaleLowerCase('pt-BR'),
+      () => showStep(steps.indexOf(step), true), 'secundario')), checkout);
+  content.append(button('Ver meu pedido', showSummary, 'secundario'), menu, basket);
   app.replaceChildren(content);
   updateMode();
+  if (cart.length) showSummary();
+  else showStep(0, false, false);
 }
 
 run(open).then(ok => {

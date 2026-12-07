@@ -23,3 +23,11 @@ textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; 
 
 .food-ilustracao { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; font-size: 5rem; background: linear-gradient(135deg,#e2b97420,#e2b97408); border: 1px solid var(--line); border-radius: .75rem; margin-bottom: 1rem; }
 .food-aviso-ilustracoes { color: var(--muted); font-size: .9rem; }
+
+.food-publico [hidden] { display: none !important; }
+.food-sequencia { scroll-margin-top: 1rem; }
+.food-progresso { display: flex; flex-wrap: wrap; list-style: none; gap: .5rem; padding: 0; margin-bottom: 1.5rem; }
+.food-progresso li { padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 2rem; color: var(--muted); font-size: .9rem; }
+.food-progresso li[aria-current=step] { background: var(--gold); color: #151718; border-color: var(--gold); font-weight: 700; }
+.food-produto > button { display: block; margin-top: 1rem; width: 100%; }
+.food-sequencia h2:focus, #carrinho h2:focus { outline: none; }
