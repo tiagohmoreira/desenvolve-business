@@ -161,8 +161,8 @@ async function open() {
           resolved?.extras.length ? el('p', {}, resolved.extras.map(extra => extra.nome).join(', ')) : null),
         el('div', { class: 'food-carrinho-controles' },
           field('Qtd.', quantity),
-          resolved ? el('strong', {}, currency(resolved.unit * line.quantidade)) : null),
-        remove);
+          resolved ? el('strong', {}, currency(resolved.unit * line.quantidade)) : null,
+          remove));
     }));
     if (!cart.length) lines.append(el('p', {}, 'Seu carrinho está vazio.'));
     summary.replaceChildren(totalLines(totals()));

@@ -33,21 +33,20 @@ textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; 
 .food-sequencia h2:focus, #carrinho h2:focus { outline: none; }
 
 .food-publico button { min-height: 44px; padding: .65rem .85rem; font-size: 1rem; }
-.food-publico #carrinho .food-carrinho-item { display: grid; grid-template-columns: minmax(0,1fr) auto 44px; grid-template-areas: 'descricao controles remover'; align-items: center; gap: .75rem; padding: .85rem 0; }
+.food-publico #carrinho .food-carrinho-item { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: 'descricao controles'; align-items: center; gap: .75rem; padding: .85rem 0; }
 .food-carrinho-descricao { grid-area: descricao; min-width: 0; overflow-wrap: anywhere; }
 .food-carrinho-descricao h3 { font-size: 1.05rem; margin: 0 0 .25rem; }
 .food-carrinho-descricao p { font-size: .9rem; margin: .2rem 0; }
-.food-carrinho-controles { grid-area: controles; display: flex; align-items: center; gap: .65rem; }
-.food-carrinho-controles .campo { margin: 0; width: 4.5rem; flex: 0 0 4.5rem; }
-.food-carrinho-controles label { font-size: .8rem; }
-.food-carrinho-controles input { width: 100%; padding: .4rem; min-height: 44px; box-sizing: border-box; }
-.food-carrinho-controles > strong { white-space: nowrap; font-size: 1rem; }
-.food-publico .food-remover { grid-area: remover; display: inline-grid; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: .35rem; margin: 0; flex: 0 0 44px; font-size: 1.1rem; }
+.food-carrinho-controles { grid-area: controles; display: grid; grid-template-columns: 4.5rem minmax(4.5rem,1fr) 44px; grid-template-rows: auto 44px; align-items: center; gap: .25rem .65rem; }
+.food-carrinho-controles .campo { display: contents; }
+.food-carrinho-controles label { grid-column: 1; grid-row: 1; margin: 0; font-size: .8rem; line-height: 1.2; }
+.food-carrinho-controles input { grid-column: 1; grid-row: 2; width: 100%; height: 44px; padding: .4rem; min-height: 44px; margin: 0; box-sizing: border-box; }
+.food-carrinho-controles > strong { grid-column: 2; grid-row: 2; justify-self: end; white-space: nowrap; font-size: 1rem; line-height: 1.2; margin: 0; }
+.food-publico .food-remover { grid-column: 3; grid-row: 2; line-height: 1; display: inline-grid; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: .35rem; margin: 0; flex: 0 0 44px; font-size: 1.1rem; }
 .food-adicionar-mais { margin: .8rem 0; }
 .food-mais-opcoes { padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; margin-bottom: 1rem; }
 .food-mais-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
 .food-mais-botoes button { flex: 0 1 auto; width: auto; margin: 0; }
 @media (max-width: 480px) {
- .food-publico #carrinho .food-carrinho-item { grid-template-columns: minmax(0,1fr) 44px; grid-template-areas: 'descricao descricao' 'controles remover'; gap: .4rem .65rem; }
- .food-carrinho-controles > strong { margin-left: auto; }
+ .food-publico #carrinho .food-carrinho-item { grid-template-columns: minmax(0,1fr); grid-template-areas: 'descricao' 'controles'; gap: .4rem .65rem; }
 }
