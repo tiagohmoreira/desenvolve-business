@@ -20,7 +20,7 @@ export const plans = [
 
 export function currentPlan(value) {
   const key = String(value || '').trim().toLocaleLowerCase('pt-BR');
-  if (['clínica', 'clinica', 'barbearia'].includes(key)) return plans[0];
+  if (['clínica', 'clinica', 'barbearia', 'alimentação', 'alimentacao'].includes(key)) return plans[0];
   return plans.find(plan => plan.id === key);
 }
 
@@ -51,7 +51,7 @@ export function planHeader(company, subscription, active, logo) {
       el('a', { class: 'botao-planos', href: '#planos' }, 'Conhecer outros planos')));
 }
 
-export function planCards(subscription, requested, db, companyId) {
+export function planCards(subscription, requested, db, companyId, segment = 'appointments') {
   const current = currentPlan(subscription.plano);
   const cards = el('div', { class: 'planos-cards' });
   for (const plan of plans) {
@@ -67,18 +67,28 @@ export function planCards(subscription, requested, db, companyId) {
       try {
         await db.rpc('business_solicitar_upgrade', { p_empresa: companyId, p_plano: plan.id });
         requested = { plano: plan.id };
-        const next = planCards(subscription, requested, db, companyId);
+        const next = planCards(subscription, requested, db, companyId, segment);
         cards.replaceWith(next);
         notify('Interesse no upgrade registrado. A administração acompanhará a solicitação.');
       } finally {
         node.disabled = false;
       }
     }), 'secundario');
+    const description = segment === 'food' ? {
+      essencial: 'Cardápio online, pedidos, Pix, entrega e acompanhamento por status.',
+      profissional: 'Tudo do Essencial, mais relatórios e sugestões de IA.',
+      premium: 'Tudo do Profissional, mais rastreamento do entregador.',
+    }[plan.id] : plan.description;
+    const detail = segment === 'food' ? {
+      essencial: 'O estabelecimento confirma os recebimentos e atualiza os pedidos pelo painel.',
+      profissional: 'Relatórios e IA em desenvolvimento.',
+      premium: 'Rastreamento em desenvolvimento. Requer localização compartilhada pelo entregador.',
+    }[plan.id] : plan.detail;
     cards.append(el('article', { class: 'plano-card' + (selected ? ' atual' : '') },
       plan.developing ? el('span', { class: 'plano-desenvolvimento' }, 'Em desenvolvimento') : null,
       el('h3', {}, plan.name),
       el('p', { class: 'plano-preco' }, el('strong', {}, currency(plan.price)), el('span', {}, '/mês')),
-      el('p', {}, plan.description), el('small', {}, plan.detail), action));
+      el('p', {}, description), el('small', {}, detail), action));
   }
   return cards;
 }
