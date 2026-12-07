@@ -311,7 +311,7 @@ async function companyPanel(container, company) {
     agendaDate = day.value;
     run(refreshAgenda);
   });
-  agenda.append(calendar, el('div', { class: 'linha' }, field('Data', day),
+  agenda.append(calendar, el('div', { class: 'agenda-controles' }, field('Data', day),
     button('Atualizar agenda', () => run(refreshAgenda), 'secundario')), appointments);
   container.append(publicPage, agenda, plansSection,
     el('div', { class: 'grid' }, people, catalog), schedule, branding);
