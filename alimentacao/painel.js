@@ -46,7 +46,7 @@ async function render() {
   if (company) await companyPanel(container, company, version);
   const registration = form('Cadastrar estabelecimento', [
     field('Nome do estabelecimento', input('nome', { required: true, minlength: 2, maxlength: 150 })),
-    field('Endereço do cardápio', input('slug', { required: true, minlength: 3, maxlength: 60, pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'minha-lanchonete' })),
+    field('Endereço do cardápio', input('slug', { required: true, minlength: 3, maxlength: 60, pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'meu-estabelecimento' })),
   ], async data => {
     selectedCompany = await db.rpc('food_cadastrar', { p_nome: data.nome, p_slug: data.slug });
     await render();
@@ -163,7 +163,7 @@ async function companyPanel(container, company, version) {
     return [
       field('Nome', input('nome', { value: item.nome, required: true, minlength: 2, maxlength: 150 })),
       field('Descrição e ingredientes', el('textarea', { name: 'descricao', maxlength: 1000, rows: 3 }, item.descricao || '')),
-      field('Categoria', input('categoria', { value: item.categoria || 'Lanches', required: true, maxlength: 80 })),
+      field('Categoria', input('categoria', { value: item.categoria || '', list: 'food-categorias', placeholder: 'Lanches, Refeições, Marmitas…', required: true, maxlength: 80 })),
       field('Preço (R$)', input('preco', { type: 'number', min: 0, max: 9999, step: '.01', value: item.preco, required: true })),
       imageControl('Foto do item (até 3 MB)'),
       item.foto ? field('Remover foto', input('remover_foto', { type: 'checkbox' })) : null,
@@ -183,6 +183,9 @@ async function companyPanel(container, company, version) {
     }, item?.id);
   };
   const catalog = section('Meu cardápio',
+    el('p', {}, 'Este módulo atende lanchonetes, restaurantes e marmitarias. Cada estabelecimento administra seu próprio cardápio e seus pedidos.'),
+    el('p', {}, 'Sem foto, o cliente verá um ícone ilustrativo conforme a categoria. Você pode cadastrar uma foto real a qualquer momento.'),
+    el('datalist', { id: 'food-categorias' }, ['Lanches', 'Refeições', 'Marmitas', 'Porções', 'Pizzas', 'Bebidas', 'Sobremesas'].map(value => el('option', { value }))),
     editor('Adicionar item', itemFields(), saveItem()),
     ...items.map(item => editor(item.nome + ' · ' + currency(item.preco) + (item.ativo ? '' : ' · Esgotado'), itemFields(item), saveItem(item))));
   const extrasPanel = section('Adicionais',
