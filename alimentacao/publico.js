@@ -146,18 +146,23 @@ async function open() {
         saveCart();
         paintBasket();
       };
-      return el('article', { class: 'item' },
-        el('h3', {}, resolved?.item.nome || 'Item indisponível — remova para continuar'),
-        resolved?.item.tamanho ? el('p', {}, 'Tamanho: ' + resolved.item.tamanho) : null,
-        resolved ? el('p', {}, resolved.extras.map(extra => extra.nome).join(', ')) : null,
-        resolved ? el('p', {}, currency(resolved.unit * line.quantidade)) : null,
-        field('Quantidade', quantity),
-        button('Remover item', () => {
-          if (sending) return;
-          cart.splice(index, 1);
-          saveCart();
-          paintBasket();
-        }, 'secundario'));
+      const remove = button(el('span', { 'aria-hidden': 'true' }, '🗑️'), () => {
+        if (sending) return;
+        cart.splice(index, 1);
+        saveCart();
+        paintBasket();
+      }, 'secundario food-remover');
+      remove.setAttribute('aria-label', 'Remover ' + (resolved?.item.nome || 'item indisponível'));
+      remove.setAttribute('title', 'Remover item');
+      return el('article', { class: 'item food-carrinho-item' },
+        el('div', { class: 'food-carrinho-descricao' },
+          el('h3', {}, resolved?.item.nome || 'Item indisponível — remova para continuar'),
+          resolved?.item.tamanho ? el('p', {}, 'Tamanho: ' + resolved.item.tamanho) : null,
+          resolved?.extras.length ? el('p', {}, resolved.extras.map(extra => extra.nome).join(', ')) : null),
+        el('div', { class: 'food-carrinho-controles' },
+          field('Qtd.', quantity),
+          resolved ? el('strong', {}, currency(resolved.unit * line.quantidade)) : null),
+        remove);
     }));
     if (!cart.length) lines.append(el('p', {}, 'Seu carrinho está vazio.'));
     summary.replaceChildren(totalLines(totals()));
@@ -208,6 +213,7 @@ async function open() {
   mode.addEventListener('change', updateMode);
   const steps = menuSteps(shop.itens, shop.modalidade);
   let stepIndex = 0;
+  let addingMore = false;
   function focusSection(node) {
     const heading = node.querySelector('h2');
     heading?.setAttribute('tabindex', '-1');
@@ -216,6 +222,7 @@ async function open() {
   }
   function showSummary() {
     if (sending) return;
+    addingMore = false;
     menu.hidden = true;
     basket.hidden = false;
     paintBasket();
@@ -242,9 +249,10 @@ async function open() {
     const progress = el('ol', { class: 'food-progresso', 'aria-label': 'Etapas do pedido' },
       [...steps.map(row => row.title), 'Revisão'].map((title, position) => el('li',
         { 'aria-current': position === stepIndex ? 'step' : null }, title)));
-    menu.append(progress);
+    if (!addingMore) menu.append(progress);
     const back = () => {
-      if (stepIndex > 0) menu.append(button('Voltar', () => showStep(stepIndex - 1), 'secundario'));
+      if (addingMore) menu.append(button('Voltar ao pedido', showSummary, 'secundario'));
+      else if (stepIndex > 0) menu.append(button('Voltar', () => showStep(stepIndex - 1), 'secundario'));
     };
     if (step.question && !choosing) {
       menu.append(el('h3', {}, step.question),
@@ -274,7 +282,7 @@ async function open() {
       if (categories.length > 1) menu.append(el('h3', {}, category));
       menu.append(grid);
     }
-    if (step.question) menu.append(button('Continuar sem adicionar', () => showStep(stepIndex + 1), 'secundario'));
+    if (step.question && !addingMore) menu.append(button('Continuar sem adicionar', () => showStep(stepIndex + 1), 'secundario'));
     back();
     if (focus) focusSection(menu);
   }
@@ -290,7 +298,7 @@ async function open() {
     }
     quantity.addEventListener('input', updatePrice);
     extraControls.forEach(control => control.addEventListener('change', updatePrice));
-    const nextTitle = steps[stepIndex + 1]?.title || 'Revisão';
+    const nextTitle = addingMore ? 'seu pedido' : steps[stepIndex + 1]?.title || 'Revisão';
     const configuration = form('Adicionar e continuar para ' + nextTitle.toLocaleLowerCase('pt-BR'), [
       item.tamanho ? el('p', {}, 'Tamanho: ' + item.tamanho) : null,
       el('p', {}, item.descricao),
@@ -307,7 +315,8 @@ async function open() {
       cart.push({ id: item.id, quantidade: amount, adicionais: new FormData(node).getAll('adicionais') });
       saveCart();
       paintBasket();
-      showStep(stepIndex + 1);
+      if (addingMore) showSummary();
+      else showStep(stepIndex + 1);
       notify(item.nome + ' adicionado ao pedido.');
     });
     menu.replaceChildren(el('h2', {}, item.nome), configuration,
@@ -316,9 +325,22 @@ async function open() {
     focusSection(menu);
   }
   if (!shop.aberto) basket.append(el('p', {}, 'O estabelecimento está fechado para novos pedidos.'));
-  basket.append(lines, button('Adicionar mais produtos', () => showStep(0), 'secundario'),
-    ...steps.filter(step => step.question).map(step => button('Escolher ' + step.title.toLocaleLowerCase('pt-BR'),
-      () => showStep(steps.indexOf(step), true), 'secundario')), checkout);
+  const moreChoices = el('div', { class: 'food-mais-opcoes', id: 'food-mais-opcoes', hidden: true },
+    el('p', {}, 'O que deseja adicionar?'));
+  const moreButton = button('Adicionar mais produtos', () => {
+    moreChoices.hidden = !moreChoices.hidden;
+    moreButton.setAttribute('aria-expanded', String(!moreChoices.hidden));
+  }, 'secundario food-adicionar-mais');
+  moreButton.setAttribute('aria-expanded', 'false');
+  moreButton.setAttribute('aria-controls', 'food-mais-opcoes');
+  moreChoices.append(el('div', { class: 'food-mais-botoes' }, ...steps.map((step, index) =>
+    button('Mais ' + step.title.toLocaleLowerCase('pt-BR'), () => {
+      moreChoices.hidden = true;
+      moreButton.setAttribute('aria-expanded', 'false');
+      addingMore = true;
+      showStep(index, true);
+    }, 'secundario'))));
+  basket.append(lines, moreButton, moreChoices, checkout);
   content.append(button('Ver meu pedido', showSummary, 'secundario'), menu, basket);
   app.replaceChildren(content);
   updateMode();
