@@ -69,6 +69,19 @@ async function track(code) {
   timer = setInterval(() => { if (!document.hidden) run(refresh); }, 10000);
 }
 
+function foodIllustration(category) {
+  const text = String(category || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const [symbol, label] =
+    /marmit/.test(text) ? ['🍱', 'Marmita'] :
+    /lanche|hamburg|burger|combo/.test(text) ? ['🍔', 'Lanche'] :
+    /pizza/.test(text) ? ['🍕', 'Pizza'] :
+    /bebida|suco|refrigerante/.test(text) ? ['🥤', 'Bebida'] :
+    /sobremesa|doce|bolo/.test(text) ? ['🍰', 'Sobremesa'] :
+    /porco|porcao|petisco/.test(text) ? ['🍟', 'Porção'] :
+    ['🍛', 'Refeição'];
+  return el('div', { class: 'food-ilustracao', role: 'img', 'aria-label': label + ' — ilustração da categoria' }, symbol);
+}
+
 async function open() {
   if (trackingCode !== null) {
     await track(trackingCode);
@@ -92,7 +105,7 @@ async function open() {
       el('div', { class: 'painel-empresa' }, logo ? el('img', { src: logo, alt: shop.nome, class: 'logo' }) : null,
         el('div', {}, el('h1', {}, shop.nome), el('p', {}, shop.aberto ? 'Aberto para pedidos' : 'Fechado para novos pedidos'))),
       whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre o cardápio.', 'Falar com o estabelecimento')));
-  const menu = section('Cardápio');
+  const menu = section('Cardápio', el('p', { class: 'food-aviso-ilustracoes' }, 'Os ícones são ilustrativos. Confira a descrição de cada produto.'));
   const basket = section('Seu pedido');
   basket.id = 'carrinho';
   const lines = el('div');
@@ -199,7 +212,7 @@ async function open() {
       const choices = extras.map(extra => field(extra.nome + ' · + ' + currency(extra.preco),
         input('adicionais', { type: 'checkbox', value: extra.id })));
       grid.append(el('article', { class: 'food-produto' },
-        photo ? el('img', { src: photo, alt: item.nome, loading: 'lazy' }) : null,
+        photo ? el('img', { src: photo, alt: item.nome, loading: 'lazy' }) : foodIllustration(item.categoria),
         el('h3', {}, item.nome), el('p', {}, item.descricao), el('strong', {}, currency(item.preco)),
         form('Adicionar ao pedido', choices, (_, node) => {
           if (sending) return;
