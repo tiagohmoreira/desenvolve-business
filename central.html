@@ -16,7 +16,7 @@ import { access } from './clinica/acesso.js';
 import { app, dateKey, el, field, form, input, notify, section, select } from './core/ui.js';
 import { currentPlan, planOptions } from './core/planos.js?v=20261206';
 
-const segments = { clinic: 'Clínicas', barber: 'Barbearias' };
+const segments = { clinic: 'Clínicas', barber: 'Barbearias', food: 'Alimentação' };
 let filter = '', search = '', state = '';
 
 async function render() {
@@ -105,7 +105,7 @@ async function render() {
 
   app.append(el('div', { id: 'central', class: 'hero' },
     el('h1', {}, 'Central administrativa'),
-    el('p', {}, 'Empresas e assinaturas integradas. Automotivo e alimentação ainda não possuem assinaturas integradas nesta central.'),
+    el('p', {}, 'Empresas e assinaturas integradas. Automotivo ainda não possui assinaturas integradas nesta central.'),
     el('div', { class: 'grid' },
       section('Total', el('h2', {}, String(all.length))),
       ...['Ativa', 'Inativa', 'Vencida'].map(value => section(value,
