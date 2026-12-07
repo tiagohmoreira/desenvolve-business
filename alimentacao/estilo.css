@@ -1,0 +1,22 @@
+@import url("../core/tema.css?v=20261207");
+@import url("../core/painel-profissional.css?v=20261207");
+.food-cardapio { margin-bottom: 1.5rem; }
+.food-produto { padding: 1.3rem; border: 1px solid var(--line); border-radius: 1rem; background: linear-gradient(135deg,#252728,#151718); min-width: 0; }
+.food-produto > img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .75rem; margin-bottom: 1rem; }
+.food-produto > strong { color: var(--gold); font-size: 1.35rem; }
+textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; background: var(--bg); color: var(--paper); border: 1px solid #706450; border-radius: .5rem; padding: .6rem; }
+.food-totais p { display: flex; justify-content: space-between; gap: 1rem; }
+.food-totais { padding-block: 1rem; }
+.food-totais .food-total { padding-top: .75rem; border-top: 1px solid var(--line); font-size: 1.4rem; color: var(--gold); }
+.food-status { color: var(--gold); }
+.food-etapas { list-style: none; padding: 0; display: grid; gap: .65rem; }
+.food-etapas li { border-left: 3px solid var(--line); padding: .5rem 1rem; color: var(--muted); }
+.food-etapas li.concluida { border-color: var(--gold); color: var(--paper); }
+.food-etapas li[aria-current=step] { background: #e2b97418; border-radius: 0 .5rem .5rem 0; }
+.food-resumo { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; margin-bottom: 1rem; }
+.food-contador { border: 1px solid var(--line); border-radius: .85rem; padding: 1rem; background: linear-gradient(135deg,#252728,#151718); display: grid; gap: .5rem; }
+.food-contador strong { font-size: 2rem; }
+.food-publico section { margin-bottom: 1rem; }
+.food-publico #carrinho .item { padding-bottom: 1rem; }
+.food-publico .botao-planos { margin: .4rem .6rem .4rem 0; }
+@media (max-width: 480px) { .food-resumo { grid-template-columns: 1fr; } }
