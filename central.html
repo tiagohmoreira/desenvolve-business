@@ -57,7 +57,20 @@ async function render() {
       trialDays.addEventListener('input', updateTrialDate);
       updateTrialDate();
       let modeField = null;
+      let managementField = null;
       if (company.key === 'food') {
+        const managementControl = select('gestao', [['false', 'Desativada'], ['true', 'Liberada']], String(company.gestao_liberada));
+        managementControl.onchange = async () => {
+          managementControl.disabled = true;
+          try {
+            await db.rpc('food_admin_gestao', { p_empresa: company.id, p_liberada: managementControl.value === 'true' });
+            company.gestao_liberada = managementControl.value === 'true';
+            notify('Liberação da Gestão Profissional salva. Requer plano Profissional ou Premium ativo.');
+          } catch (error) { managementControl.value = String(company.gestao_liberada); notify(error.message, true); }
+          finally { managementControl.disabled = false; }
+        };
+        managementField = el('div', {}, field('Gestão Profissional · salva ao selecionar', managementControl),
+          el('p', {}, 'Libera previsão de preparo e caixa. Escolha e salve o plano Profissional (R$ 59,90/mês) ou Premium e ative a assinatura ou teste.'));
         const modeControl = select('modalidade', [['', 'Selecione a modalidade'], ...modeOptions()], company.modalidade || '');
         const modeStatus = el('p', { role: 'status', 'aria-live': 'polite' },
           company.modalidade ? 'Modalidade liberada: ' + foodModes[company.modalidade]?.label : 'Aguardando sua liberação de modalidade.');
@@ -83,7 +96,7 @@ async function render() {
       }
       return section(company.nome,
         el('p', {}, segments[company.key] + ' · ' + status(company) + ' · ' + company.slug),
-        modeField,
+        modeField, managementField,
         request ? el('p', {}, 'Upgrade solicitado para ' +
           (currentPlan(request.plano)?.name || request.plano)) : null,
         form('Salvar assinatura', [

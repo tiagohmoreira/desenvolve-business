@@ -1,7 +1,10 @@
 import { db } from './supabase.js';
 import { access } from './acesso.js';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
-import { planHeader, planCards } from '../core/planos.js?v=alimentacao-20261207';
+import { planHeader, planCards } from '../core/planos.js?v=20261207-gestao';
+
+import { managementPanel } from './gestao.js?v=20261207-gestao';
+import { forecastText } from './previsao.js?v=20261207-gestao';
 
 import { foodModes, foodTypes, permittedType } from './modalidades.js?v=20261207-modalidades';
 
@@ -88,10 +91,24 @@ async function companyPanel(container, company, version) {
     }), 'secundario')));
   if (!active) container.append(el('p', {}, 'A administração precisa ativar a assinatura ou o teste para liberar o cardápio público.'));
 
-  const orders = section('Pedidos');
+  const professional = active && subscription.gestao_liberada && ['profissional', 'premium'].includes(subscription.plano);
+  let management;
+  let forecasts = [];
+  if (professional) {
+    const initial = await db.rpc('food_gestao', { p_empresa: company.id });
+    management = managementPanel(db, company.id, initial, () => version === screenVersion);
+    container.append(el('nav', { class: 'food-painel-nav', 'aria-label': 'Áreas do painel' },
+      ...[['pedidos', 'Pedidos e fila'], ['caixa', 'Caixa'], ['previsao', 'Previsão'], ['cardapio', 'Cardápio']]
+        .map(([id, title]) => el('a', { href: '#' + id, class: 'botao-planos' }, title))));
+  } else {
+    container.append(el('p', {}, 'Gestão Profissional: previsão de preparo e caixa disponíveis por R$ 59,90/mês, com liberação pela administração.'));
+  }
+  const orders = section('Pedidos e fila');
+  orders.id = 'pedidos';
   orders.className = 'painel-agenda';
   const day = input('data', { type: 'date', required: true, value: ordersDate });
-  const filter = select('status', [['', 'Todos os pedidos'], ...Object.entries(statusLabels)]);
+  const filter = select('status', [...(professional ? [['fila', 'Fila de preparo · todos os dias']] : []), ['', 'Todos os pedidos da data'], ...Object.entries(statusLabels)], professional ? 'fila' : '');
+  day.disabled = professional;
   filter.required = false;
   const overview = el('div', { class: 'food-resumo' });
   const orderList = el('div');
@@ -101,22 +118,33 @@ async function companyPanel(container, company, version) {
     if (!day.value || !day.validity.valid) return;
     const next = new Date(day.value + 'T12:00:00-03:00');
     next.setUTCDate(next.getUTCDate() + 1);
-    const [rows, currentProfiles] = await Promise.all([db.list('food_pedidos', {
-      ...tenant, order: 'criado_em.desc', limit: 200,
-      and: '(criado_em.gte.' + day.value + 'T00:00:00-03:00,criado_em.lt.' + dateKey(next) + 'T00:00:00-03:00)',
-    }), db.list('food_perfis', { ...tenant, select: 'modalidade' })]);
+    const queueOnly = filter.value === 'fila';
+    const [rows, currentProfiles, currentSubscriptions, metrics] = await Promise.all([db.list('food_pedidos', {
+      ...tenant, limit: 200, order: queueOnly ? 'criado_em,id' : 'criado_em.desc',
+      ...(queueOnly ? { status: 'in.(recebido,preparando)' } : {
+        and: '(criado_em.gte.' + day.value + 'T00:00:00-03:00,criado_em.lt.' + dateKey(next) + 'T00:00:00-03:00)',
+      }),
+    }), db.list('food_perfis', { ...tenant, select: 'modalidade' }),
+      db.list('food_assinaturas', tenant),
+      professional ? db.rpc('food_gestao', { p_empresa: company.id }).catch(error => { if (error.code === '42501') return null; throw error; }) : Promise.resolve(null)]);
     if (current !== request || version !== screenVersion) return;
-    if (currentProfiles[0]?.modalidade !== profile.modalidade) {
+    if (currentProfiles[0]?.modalidade !== profile.modalidade || JSON.stringify(currentSubscriptions[0]) !== JSON.stringify(subscription) || (professional && !metrics)) {
       await render();
-      notify('Modalidade atualizada pela administração.');
+      notify('Configuração atualizada pela administração.');
       return;
     }
+    forecasts = metrics?.previsoes || [];
     overview.replaceChildren(...[
       ['Recebidos', rows.filter(row => row.status === 'recebido').length],
       ['Em preparação', rows.filter(row => row.status === 'preparando').length],
       ['Em entrega ou retirada', rows.filter(row => ['saiu_entrega', 'pronto_retirada'].includes(row.status)).length],
     ].map(([title, count]) => el('div', { class: 'food-contador' }, el('small', {}, title), el('strong', {}, String(count)))));
-    const visible = rows.filter(row => !filter.value || row.status === filter.value);
+    if (metrics) overview.append(el('div', { class: 'food-contador' },
+      el('small', {}, 'Fila atual · inclui dias anteriores'),
+      el('strong', {}, forecasts.length + ' pedidos'),
+      el('small', {}, forecasts.reduce((sum, f) => sum + f.unidades, 0) + ' unidades para preparo')));
+    const visible = rows.filter(row => queueOnly || !filter.value || row.status === filter.value);
+    if (queueOnly) visible.sort((a, b) => (forecasts.find(f => f.id === a.id)?.posicao || Infinity) - (forecasts.find(f => f.id === b.id)?.posicao || Infinity));
     orderList.replaceChildren(...visible.map(row => {
       const nextStatus = {
         recebido: 'preparando',
@@ -128,11 +156,14 @@ async function companyPanel(container, company, version) {
           p_empresa: company.id, p_pedido: row.id, p_status: status, p_pagamento: payment,
         });
         await refreshOrders();
+        if (management) await management.refresh();
         notify('Pedido atualizado.');
       }
+      const forecast = forecasts.find(f => f.id === row.id);
       return el('article', { class: 'item' },
         el('h3', {}, row.id.slice(0, 8) + ' · ' + row.cliente),
         el('p', {}, dateTime(row.criado_em) + ' · ' + statusLabels[row.status]),
+        forecast ? el('p', { class: 'food-status' }, 'Fila ' + forecast.posicao + ' · ' + forecastText(forecast)) : null,
         el('p', {}, row.modalidade === 'entrega' ? 'Entrega · ' + row.endereco : 'Retirada no estabelecimento'),
         ...row.itens.map(item => el('p', {}, item.quantidade + ' × ' + item.nome + (item.tamanho ? ' · ' + item.tamanho : '') +
           (item.adicionais.length ? ' + ' + item.adicionais.map(extra => extra.nome).join(', ') : '') +
@@ -143,22 +174,24 @@ async function companyPanel(container, company, version) {
         el('p', {}, (row.forma_pagamento === 'pix' ? 'Pix' : row.forma_pagamento === 'na_entrega' ? 'Pagamento na entrega' : 'Pagamento na retirada') +
           ' · ' + (row.pagamento === 'confirmado' ? 'Recebimento confirmado' : 'Recebimento pendente')),
         el('div', { class: 'linha' },
+          professional && row.pagamento === 'confirmado' ? button('Registrar devolução', () => run(() => management.refund(row)), 'secundario') : null,
           nextStatus ? button(statusLabels[nextStatus], () => run(() => change(nextStatus))) : null,
           row.pagamento !== 'confirmado' && row.status !== 'cancelado'
             ? button('Confirmar recebimento', () => run(() => change(null, 'confirmado')), 'secundario') : null,
           ['recebido', 'preparando'].includes(row.status) ? button('Cancelar pedido', () => run(async () => {
-            if (confirm('Cancelar este pedido?')) await change('cancelado');
+            if (confirm(row.pagamento === 'confirmado' ? 'Cancelar este pedido? O pagamento já foi recebido. Registre uma devolução após devolver o valor ao cliente.' : 'Cancelar este pedido?')) await change('cancelado');
           }), 'secundario') : null,
           whatsapp(row.telefone, 'Olá, ' + row.cliente + '! Aqui é da ' + company.nome + ', sobre seu pedido ' + row.id.slice(0, 8) + '.', 'WhatsApp do cliente')));
     }));
     if (!visible.length) orderList.append(el('p', {}, 'Nenhum pedido para este filtro.'));
-    if (rows.length === 200) orderList.append(el('p', {}, 'Mostrando os 200 pedidos mais recentes desta data.'));
+    if (rows.length === 200) orderList.append(el('p', {}, 'Mostrando até 200 pedidos deste filtro. Os totais de caixa e a previsão incluem todos.'));
   }
   day.onchange = () => { if (day.value) { ordersDate = day.value; run(refreshOrders); } };
-  filter.onchange = () => run(refreshOrders);
+  filter.onchange = () => { day.disabled = filter.value === 'fila'; run(refreshOrders); };
   orders.append(overview, el('div', { class: 'agenda-controles' }, field('Data dos pedidos', day),
     button('Atualizar pedidos', () => run(refreshOrders), 'secundario')), field('Situação', filter), orderList);
   container.append(orders);
+  if (management) container.append(management.cash, management.settings);
 
   const plansSection = section('Escolha seu plano', planCards(subscription, requests[0], db, company.id, 'food'));
   plansSection.id = 'planos';
@@ -218,6 +251,7 @@ async function companyPanel(container, company, version) {
     ...visibleItems.map(item => editor(item.nome + ' · ' + currency(item.preco) + (item.ativo ? '' : ' · Esgotado'), itemFields(item), saveItem(item))),
     items.length > visibleItems.length ? el('p', {}, 'Há produtos de outra modalidade preservados e fora deste cardápio. Consulte a administração para mudar a modalidade.') : null)
     : section('Meu cardápio', el('p', {}, 'A administração precisa definir sua modalidade antes do cadastro de produtos.'));
+  catalog.id = 'cardapio';
   const extrasPanel = section(mode?.extras || 'Adicionais',
     form('Cadastrar adicional', [
       field('Nome', input('nome', { required: true, maxlength: 100 })),
@@ -257,6 +291,6 @@ async function companyPanel(container, company, version) {
   settings.id = 'identidade';
   container.append(el('div', { class: 'grid' }, catalog, mode ? extrasPanel : null), settings);
   await refreshOrders();
-  if (version === screenVersion) timer = setInterval(() => { if (db.session && !document.hidden) run(refreshOrders); }, 10000);
+  if (version === screenVersion) timer = setInterval(() => { if (db.session && !document.hidden) run(async () => { await refreshOrders(); if (management && version === screenVersion) await management.refresh(); }); }, 10000);
 }
 access('Painel de alimentação', render, true);

@@ -3,6 +3,8 @@ import { app, button, currency, dateTime, digits, el, field, form, input, notify
 
 import { foodModes, foodTypes, permittedType } from './modalidades.js?v=20261207-modalidades';
 
+import { forecastText } from './previsao.js?v=20261207-gestao';
+
 import { menuSteps } from './fluxo.js?v=20261207-sequencia';
 import { createDeliveryAddress } from './endereco.js?v=20261207-sequencia';
 
@@ -46,6 +48,10 @@ async function track(code) {
       section('Seu pedido',
         el('p', {}, 'Pedido ' + order.id.slice(0, 8) + ' · ' + dateTime(order.criado_em)),
         el('h2', { class: 'food-status', role: 'status' }, labels[order.status]),
+        order.previsao ? el('div', { class: 'food-previsao' },
+          el('strong', {}, forecastText(order.previsao)),
+          el('p', {}, 'Estimativa atualizada pela fila e pela capacidade da cozinha. Pode variar. Não inclui o tempo de entrega.'),
+          el('small', {}, 'O estabelecimento confirma quando ficar pronto ou sair para entrega.')) : null,
         order.status === 'cancelado' ? null : el('ol', { class: 'food-etapas' }, stages.map((status, index) =>
           el('li', { class: index <= stage ? 'concluida' : '', 'aria-current': index === stage ? 'step' : null }, labels[status]))),
         ...order.itens.map(item => el('article', { class: 'item' },

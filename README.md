@@ -42,3 +42,35 @@ on conflict do nothing;
 
 Execute `supabase/tests/barbearia.sql` pelo SQL Editor para validar as regras do
 módulo. O teste reverte seus dados temporários.
+
+## Gestão Profissional de Alimentação
+
+Em `central.html`, salve um plano **Profissional (R$ 59,90/mês)** ou Premium
+ativo (ou teste) e selecione **Gestão Profissional → Liberada**. A liberação é
+salva ao selecionar. O proprietário não pode alterar o plano nem liberar a
+função. O plano Essencial mantém cardápio, pedidos e atualização manual.
+
+O painel de alimentação inclui fila de preparo, previsão configurável e caixa.
+A fila inclui pedidos pendentes de dias anteriores. O cálculo distribui as
+unidades de alimento entre as vagas simultâneas da cozinha, considerando o
+tempo decorrido desde o início do preparo, com margem de variação. Bebidas e
+sobremesas não acrescentam unidades de cozinha; pedidos só desses itens usam
+uma unidade mínima. A previsão não inclui o trajeto e não confirma eventos
+físicos. A equipe confirma preparo, saída, retirada e entrega.
+
+O caixa separa vendas pela data do pedido de recebimentos pela data da
+confirmação, no fuso `America/Sao_Paulo`. Confirmações geram um único registro
+financeiro, mesmo com tentativas repetidas. Recebimentos anteriores à migração
+são sinalizados com data aproximada. Despesas e devoluções são registros
+imutáveis; devoluções ficam limitadas ao saldo efetivamente recebido do pedido.
+Cancelar não devolve dinheiro. O saldo inicial é informado uma vez por dia,
+sem transporte automático de saldo. A conferência registra saldo calculado,
+informado e diferença; novas movimentações exigem nova conferência, preservando
+a anterior. Este saldo reúne dinheiro e meios eletrônicos, não representa lucro.
+
+Validação:
+
+- `node --experimental-vm-modules tests/alimentacao_sequencia.mjs`
+- `node --experimental-vm-modules tests/alimentacao_gestao.mjs`
+- `supabase/tests/alimentacao_gestao.sql` e
+  `supabase/tests/alimentacao_modalidades.sql` no SQL Editor (fixtures revertidas).
