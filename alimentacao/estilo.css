@@ -20,3 +20,6 @@ textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; 
 .food-publico #carrinho .item { padding-bottom: 1rem; }
 .food-publico .botao-planos { margin: .4rem .6rem .4rem 0; }
 @media (max-width: 480px) { .food-resumo { grid-template-columns: 1fr; } }
+
+.food-ilustracao { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; font-size: 5rem; background: linear-gradient(135deg,#e2b97420,#e2b97408); border: 1px solid var(--line); border-radius: .75rem; margin-bottom: 1rem; }
+.food-aviso-ilustracoes { color: var(--muted); font-size: .9rem; }
