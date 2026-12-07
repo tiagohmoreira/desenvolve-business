@@ -1,0 +1,36 @@
+begin;
+do $test$
+declare c uuid; u uuid; r uuid := gen_random_uuid(); s uuid; test_day date := (now() at time zone 'America/Sao_Paulo')::date+1; n integer; denied boolean;
+begin
+  select p.empresa_id,e.proprietario_id into strict c,u from public.clinic_perfis p join public.empresas e on e.id=p.empresa_id where p.slug='brasil-estetica';
+  select id into strict s from public.clinic_servicos where empresa_id=c and nome='Preenchimento Labial';
+  perform set_config('request.jwt.claim.sub',u::text,true);
+  set local role authenticated;
+  insert into public.clinic_profissionais(id,empresa_id,nome,ativo) values(r,c,'TESTE HORÁRIOS - REVERTIDO',true);
+  perform public.clinic_salvar_horarios(c,r,array[0,1,2,3,4,5,6],'08:00','18:00','12:00','14:00');
+  select count(*) into n from public.clinic_expedientes where profissional_id=r;
+  if n<>14 then raise exception 'Expected work and lunch for 7 days, got %',n; end if;
+  perform public.clinic_salvar_horarios(c,r,array[0,1,2,3,4,5,6],'08:00','18:00','12:00','14:00');
+  if (select count(*) from public.clinic_expedientes where profissional_id=r)<>14 then raise exception 'Duplicate shifts'; end if;
+  select count(*) into n from public.clinic_horarios('brasil-estetica',r,s,test_day);
+  if n=0 then raise exception 'No bookable slots'; end if;
+  if exists(select 1 from public.clinic_horarios('brasil-estetica',r,s,test_day) where inicio<((test_day+'14:00'::time) at time zone 'America/Sao_Paulo') and fim>((test_day+'12:00'::time) at time zone 'America/Sao_Paulo')) then raise exception 'Lunch overlap'; end if;
+  denied:=false;
+  begin perform public.clinic_salvar_horarios(c,r,array[1],'08:00','18:00','07:00','09:00');
+  exception when raise_exception then denied:=true; end;
+  if not denied then raise exception 'Invalid lunch accepted'; end if;
+  if (select count(*) from public.clinic_expedientes where profissional_id=r)<>14 then raise exception 'Invalid save changed rows'; end if;
+  perform public.clinic_salvar_horarios(c,r,array[1],'08:00','18:00',null,null);
+  if (select count(*) from public.clinic_expedientes where profissional_id=r and dia=1)<>1 then raise exception 'Lunch not removed'; end if;
+  perform public.clinic_salvar_horarios(c,r,array[1],null,null,null,null);
+  if exists(select 1 from public.clinic_expedientes where profissional_id=r and dia=1) then raise exception 'Day not closed'; end if;
+  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+  denied:=false;
+  begin perform public.clinic_salvar_horarios(c,r,array[1],'08:00','18:00',null,null);
+  exception when insufficient_privilege then denied:=true; end;
+  if not denied then raise exception 'Other owner accepted'; end if;
+  reset role;
+  if has_function_privilege('anon','public.clinic_salvar_horarios(uuid,uuid,integer[],time,time,time,time)','execute') then raise exception 'Anonymous execute allowed'; end if;
+end $test$;
+rollback;
+select 'PASS: owner authorization, other-owner/anonymous rejection, atomic saves, no duplicates, lunch exclusion, no lunch and closed day; test records rolled back' as result;

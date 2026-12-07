@@ -5,9 +5,8 @@ import {
 } from '../core/ui.js';
 import { planHeader, planCards } from '../core/planos.js?v=20261206';
 import { access } from './acesso.js';
+import { weeklySchedule } from './horarios.js?v=20261207';
 
-const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map((name, index) => [String(index), name]);
-const shiftTypes = [['expediente', 'Expediente'], ['almoco', 'Almoço'], ['intervalo', 'Intervalo']];
 const absenceTypes = [['folga', 'Folga'], ['ferias', 'Férias']];
 const imageTypes = 'image/jpeg,image/png,image/webp,image/avif';
 const displayDate = value => value.split('-').reverse().join('/');
@@ -159,43 +158,23 @@ async function companyPanel(container, company) {
     services.map(row => editor(row.nome + ' · ' + currency(row.preco) + (row.ativo ? '' : ' · Inativo'),
       serviceFields(row), data => saveService(data, row.id))));
 
-  const shiftFields = row => [
-    field('Dia', select('dia', weekdays, String(row?.dia ?? 1))),
-    field('Tipo', select('tipo', shiftTypes, row?.tipo)),
-    field('Início', input('inicio', { type: 'time', required: true, value: row?.inicio.slice(0, 5) })),
-    field('Fim', input('fim', { type: 'time', required: true, value: row?.fim.slice(0, 5) })),
-  ];
-  function weeklyFields() {
-    const checks=weekdays.map(([value,label])=>el('label',{},input('dia_'+value,{type:'checkbox',checked:value==='1'}),label));
-    const group=el('div',{class:'dias-semana'},checks);
-    return [el('div',{},el('p',{},'Selecione os dias da semana'),group,button('Selecionar todos',()=>group.querySelectorAll('input').forEach(c=>c.checked=true),'secundario')), ...shiftFields().slice(1)];
-  }
   const absenceFields = row => [
     field('Tipo', select('tipo', absenceTypes, row?.tipo)),
     field('Primeiro dia', input('primeiro_dia', { type: 'date', required: true, value: row?.primeiro_dia })),
     field('Último dia', input('ultimo_dia', { type: 'date', required: true, value: row?.ultimo_dia })),
   ];
-  const schedule = section('Expediente, intervalos e ausências',
-    el('p', {}, 'Horário de Brasília. Selecione um ou vários dias de trabalho de uma vez. Almoço e intervalos bloqueiam horários dentro do expediente.'),
-    staff.length ? staff.map(person => el('details', {}, el('summary', {}, person.nome),
-      form('Adicionar horário semanal', weeklyFields(), async data => {
-        const days=weekdays.filter(([value])=>data['dia_'+value]).map(([value])=>Number(value));
-        if(!days.length) throw new Error('Selecione pelo menos um dia.');
-        if(data.inicio>=data.fim) throw new Error('O fim deve ser posterior ao início.');
-        const rows=days.filter(dia=>!shifts.some(r=>r.profissional_id===person.id&&r.dia===dia&&r.tipo===data.tipo&&r.inicio.slice(0,5)===data.inicio&&r.fim.slice(0,5)===data.fim)).map(dia=>({dia,tipo:data.tipo,inicio:data.inicio,fim:data.fim,profissional_id:person.id,empresa_id:company.id}));
-        if(rows.length) await db.mutate('clinic_expedientes','POST',{},rows);
-        await render();notify('Horários salvos.');
-      }),
-      shifts.filter(row => row.profissional_id === person.id).map(row => el('div', { class: 'item' },
-        editor(weekdays[row.dia][1] + ' · ' + shiftTypes.find(([type]) => type === row.tipo)[1] +
-          ' · ' + row.inicio.slice(0, 5) + ' – ' + row.fim.slice(0, 5), shiftFields(row),
-        data => save('expedientes', data, row.id)),
-        button('Remover horário', () => remove('expedientes', row.id), 'secundario'))),
+  const schedule = weeklySchedule({ staff, shifts, services, save: async (person, values) => {
+    await db.rpc('clinic_salvar_horarios', { p_empresa: company.id, p_profissional: person, ...values });
+    await render();
+    notify('Horário de trabalho e almoço salvos juntos.');
+  } });
+  const timeOff = section('Folgas e férias',
+    staff.map(person => el('details', {}, el('summary', {}, person.nome),
       form('Adicionar folga ou férias', absenceFields(), data => save('ausencias', { ...data, profissional_id: person.id })),
       absences.filter(row => row.profissional_id === person.id).map(row => el('div', { class: 'item' },
         editor(absenceTypes.find(([type]) => type === row.tipo)[1] + ' · ' + displayDate(row.primeiro_dia) +
           ' – ' + displayDate(row.ultimo_dia), absenceFields(row), data => save('ausencias', data, row.id)),
-        button('Remover ausência', () => remove('ausencias', row.id), 'secundario'))))) : el('p', {}, 'Cadastre um profissional para configurar a agenda.'));
+        button('Remover ausência', () => remove('ausencias', row.id), 'secundario'))))));
 
   const agenda = section('Agendamentos');
   agenda.className = 'painel-agenda';
@@ -314,7 +293,7 @@ async function companyPanel(container, company) {
   agenda.append(calendar, el('div', { class: 'agenda-controles' }, field('Data', day),
     button('Atualizar agenda', () => run(refreshAgenda), 'secundario')), appointments);
   container.append(publicPage, agenda, plansSection,
-    el('div', { class: 'grid' }, people, catalog), schedule, branding);
+    el('div', { class: 'grid' }, people, catalog), schedule, timeOff, branding);
   container.append(section('WhatsApp Business',
     el('p', {}, 'Número cadastrado: ' + (profile.whatsapp || 'Não informado')),
     el('p', {}, 'Para receber mensagens dos clientes, informe o WhatsApp da clínica com DDI e DDD em Identidade e pagamentos e clique em Salvar perfil.'),
