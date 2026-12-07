@@ -224,6 +224,6 @@ async function companyPanel(container, company, version) {
   settings.id = 'identidade';
   container.append(el('div', { class: 'grid' }, catalog, extrasPanel), settings);
   await refreshOrders();
-  if (version === screenVersion) timer = setInterval(() => { if (!document.hidden) run(refreshOrders); }, 10000);
+  if (version === screenVersion) timer = setInterval(() => { if (db.session && !document.hidden) run(refreshOrders); }, 10000);
 }
 access('Painel de alimentação', render, true);
