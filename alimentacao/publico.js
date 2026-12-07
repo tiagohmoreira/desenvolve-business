@@ -1,6 +1,8 @@
 import { db } from './supabase.js';
 import { app, button, currency, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
 
+import { foodModes, foodTypes, permittedType } from './modalidades.js?v=20261207-modalidades';
+
 const slug = new URLSearchParams(location.search).get('loja');
 const trackingCode = new URLSearchParams(location.hash.slice(1)).get('pedido');
 const cartKey = 'food-cart:' + slug;
@@ -46,6 +48,7 @@ async function track(code) {
         ...order.itens.map(item => el('article', { class: 'item' },
           el('h3', {}, item.quantidade + ' × ' + item.nome),
           item.adicionais.length ? el('p', {}, item.adicionais.map(extra => extra.nome).join(', ')) : null,
+          item.tamanho ? el('p', {}, 'Tamanho: ' + item.tamanho) : null,
           el('p', {}, currency(item.preco_unitario) + ' por unidade'))),
         totalLines(order),
         el('p', {}, (order.forma_pagamento === 'pix' ? 'Pix' :
@@ -69,17 +72,9 @@ async function track(code) {
   timer = setInterval(() => { if (!document.hidden) run(refresh); }, 10000);
 }
 
-function foodIllustration(category) {
-  const text = String(category || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const [symbol, label] =
-    /marmit/.test(text) ? ['🍱', 'Marmita'] :
-    /lanche|hamburg|burger|combo/.test(text) ? ['🍔', 'Lanche'] :
-    /pizza/.test(text) ? ['🍕', 'Pizza'] :
-    /bebida|suco|refrigerante/.test(text) ? ['🥤', 'Bebida'] :
-    /sobremesa|doce|bolo/.test(text) ? ['🍰', 'Sobremesa'] :
-    /porco|porcao|petisco/.test(text) ? ['🍟', 'Porção'] :
-    ['🍛', 'Refeição'];
-  return el('div', { class: 'food-ilustracao', role: 'img', 'aria-label': label + ' — ilustração da categoria' }, symbol);
+function foodIllustration(type) {
+  const info = foodTypes[type] || { icon: '🍽️', label: 'Alimento' };
+  return el('div', { class: 'food-ilustracao', role: 'img', 'aria-label': info.label + ' — ilustração do tipo de produto' }, info.icon);
 }
 
 async function open() {
@@ -98,12 +93,18 @@ async function open() {
     app.replaceChildren(section('Cardápio indisponível', el('p', {}, 'Confira o endereço com o estabelecimento.')));
     return;
   }
+  const modeConfig = foodModes[shop.modalidade];
+  if (!modeConfig) {
+    app.replaceChildren(section('Cardápio indisponível', el('p', {}, 'A modalidade deste estabelecimento ainda não foi liberada.')));
+    return;
+  }
+  shop.itens = shop.itens.filter(item => permittedType(shop.modalidade, item.tipo));
   document.title = shop.nome + ' | Cardápio';
   const logo = db.media(shop.logo);
   const content = el('div', { class: 'hero painel-profissional food-publico' },
     el('div', { class: 'painel-identidade' },
       el('div', { class: 'painel-empresa' }, logo ? el('img', { src: logo, alt: shop.nome, class: 'logo' }) : null,
-        el('div', {}, el('h1', {}, shop.nome), el('p', {}, shop.aberto ? 'Aberto para pedidos' : 'Fechado para novos pedidos'))),
+        el('div', {}, el('h1', {}, shop.nome), el('p', {}, modeConfig.label), el('p', {}, shop.aberto ? 'Aberto para pedidos' : 'Fechado para novos pedidos'))),
       whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre o cardápio.', 'Falar com o estabelecimento')));
   const menu = section('Cardápio', el('p', { class: 'food-aviso-ilustracoes' }, 'Os ícones são ilustrativos. Confira a descrição de cada produto.'));
   const basket = section('Seu pedido');
@@ -144,6 +145,7 @@ async function open() {
       };
       return el('article', { class: 'item' },
         el('h3', {}, resolved?.item.nome || 'Item indisponível — remova para continuar'),
+        resolved?.item.tamanho ? el('p', {}, 'Tamanho: ' + resolved.item.tamanho) : null,
         resolved ? el('p', {}, resolved.extras.map(extra => extra.nome).join(', ')) : null,
         resolved ? el('p', {}, currency(resolved.unit * line.quantidade)) : null,
         field('Quantidade', quantity),
@@ -212,8 +214,8 @@ async function open() {
       const choices = extras.map(extra => field(extra.nome + ' · + ' + currency(extra.preco),
         input('adicionais', { type: 'checkbox', value: extra.id })));
       grid.append(el('article', { class: 'food-produto' },
-        photo ? el('img', { src: photo, alt: item.nome, loading: 'lazy' }) : foodIllustration(item.categoria),
-        el('h3', {}, item.nome), el('p', {}, item.descricao), el('strong', {}, currency(item.preco)),
+        photo ? el('img', { src: photo, alt: item.nome, loading: 'lazy' }) : foodIllustration(item.tipo),
+        el('h3', {}, item.nome), item.tamanho ? el('p', {}, 'Tamanho: ' + item.tamanho) : null, el('p', {}, item.descricao), el('strong', {}, currency(item.preco)),
         form('Adicionar ao pedido', choices, (_, node) => {
           if (sending) return;
           if (cart.length >= 40) throw new Error('Seu pedido já tem 40 itens.');

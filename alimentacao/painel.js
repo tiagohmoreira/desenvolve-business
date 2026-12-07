@@ -3,6 +3,8 @@ import { access } from './acesso.js';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
 import { planHeader, planCards } from '../core/planos.js?v=alimentacao-20261207';
 
+import { foodModes, foodTypes, permittedType } from './modalidades.js?v=20261207-modalidades';
+
 let selectedCompany = new URLSearchParams(location.search).get('empresa');
 let ordersDate = dateKey(new Date());
 let timer;
@@ -68,9 +70,13 @@ async function companyPanel(container, company, version) {
     db.list('business_upgrade_solicitacoes', tenant),
   ]);
   const profile = profiles[0], subscription = subscriptions[0];
+  const mode = foodModes[profile.modalidade];
   const active = subscription.ativa && (!subscription.vence_em || subscription.vence_em >= dateKey(new Date()));
   const logo = db.media(profile.logo);
   container.append(planHeader(company, subscription, active, logo ? el('img', { src: logo, class: 'logo', alt: company.nome }) : null));
+  container.append(el('p', { class: 'food-status' }, mode
+    ? 'Modalidade liberada: ' + mode.label + ' · Alterações de modalidade são feitas pela administração.'
+    : 'Aguardando a administração liberar Lanchonete, Restaurante ou Marmitaria para este estabelecimento.'));
   const publicLink = new URL('index.html', location.href);
   publicLink.searchParams.set('loja', profile.slug);
   container.append(el('div', { class: 'painel-link-publico linha' },
@@ -95,11 +101,16 @@ async function companyPanel(container, company, version) {
     if (!day.value || !day.validity.valid) return;
     const next = new Date(day.value + 'T12:00:00-03:00');
     next.setUTCDate(next.getUTCDate() + 1);
-    const rows = await db.list('food_pedidos', {
+    const [rows, currentProfiles] = await Promise.all([db.list('food_pedidos', {
       ...tenant, order: 'criado_em.desc', limit: 200,
       and: '(criado_em.gte.' + day.value + 'T00:00:00-03:00,criado_em.lt.' + dateKey(next) + 'T00:00:00-03:00)',
-    });
+    }), db.list('food_perfis', { ...tenant, select: 'modalidade' })]);
     if (current !== request || version !== screenVersion) return;
+    if (currentProfiles[0]?.modalidade !== profile.modalidade) {
+      await render();
+      notify('Modalidade atualizada pela administração.');
+      return;
+    }
     overview.replaceChildren(...[
       ['Recebidos', rows.filter(row => row.status === 'recebido').length],
       ['Em preparação', rows.filter(row => row.status === 'preparando').length],
@@ -123,7 +134,7 @@ async function companyPanel(container, company, version) {
         el('h3', {}, row.id.slice(0, 8) + ' · ' + row.cliente),
         el('p', {}, dateTime(row.criado_em) + ' · ' + statusLabels[row.status]),
         el('p', {}, row.modalidade === 'entrega' ? 'Entrega · ' + row.endereco : 'Retirada no estabelecimento'),
-        ...row.itens.map(item => el('p', {}, item.quantidade + ' × ' + item.nome +
+        ...row.itens.map(item => el('p', {}, item.quantidade + ' × ' + item.nome + (item.tamanho ? ' · ' + item.tamanho : '') +
           (item.adicionais.length ? ' + ' + item.adicionais.map(extra => extra.nome).join(', ') : '') +
           ' · ' + currency(item.quantidade * item.preco_unitario))),
         row.observacao ? el('p', {}, 'Observação · ' + row.observacao) : null,
@@ -160,14 +171,29 @@ async function companyPanel(container, company, version) {
     notify('Alterações salvas.');
   }
   function itemFields(item = {}) {
+    const type = select('tipo', mode.types.map(key => [key, foodTypes[key].label]), item.tipo || mode.types[0]);
+    const size = input('tamanho', { value: item.tamanho || '', maxlength: 40, placeholder: 'P, M, G ou 500 g' });
+    const sizeField = field('Tamanho da marmita', size);
+    const preview = el('div', { class: 'food-ilustracao', role: 'img' });
+    function updateType() {
+      const info = foodTypes[type.value];
+      preview.textContent = info.icon;
+      preview.setAttribute('aria-label', info.label + ' — ilustração padrão');
+      sizeField.hidden = type.value !== 'marmita';
+      size.disabled = type.value !== 'marmita';
+    }
+    type.onchange = updateType;
+    updateType();
     return [
-      field('Nome', input('nome', { value: item.nome, required: true, minlength: 2, maxlength: 150 })),
-      field('Descrição e ingredientes', el('textarea', { name: 'descricao', maxlength: 1000, rows: 3 }, item.descricao || '')),
-      field('Categoria', input('categoria', { value: item.categoria || '', list: 'food-categorias', placeholder: 'Lanches, Refeições, Marmitas…', required: true, maxlength: 80 })),
+      field('Tipo de produto', type), preview,
+      field('Nome do produto', input('nome', { value: item.nome, required: true, minlength: 2, maxlength: 150 })),
+      sizeField,
+      field(mode.description, el('textarea', { name: 'descricao', maxlength: 1000, rows: 3 }, item.descricao || '')),
+      field('Categoria', input('categoria', { value: item.categoria || mode.categories[0], list: 'food-categorias', required: true, maxlength: 80 })),
       field('Preço (R$)', input('preco', { type: 'number', min: 0, max: 9999, step: '.01', value: item.preco, required: true })),
       imageControl('Foto do item (até 3 MB)'),
       item.foto ? field('Remover foto', input('remover_foto', { type: 'checkbox' })) : null,
-      el('div', {}, el('p', {}, 'Adicionais permitidos'),
+      el('div', {}, el('p', {}, mode.extras + ' permitidos'),
         ...extras.map(extra => field(extra.nome + ' · ' + currency(extra.preco) + (extra.ativo ? '' : ' · Indisponível'),
           input('adicionais', { type: 'checkbox', value: extra.id, checked: item.adicionais?.includes(extra.id) })))),
       field('Disponível no cardápio', input('ativo', { type: 'checkbox', checked: item.ativo !== false })),
@@ -177,18 +203,22 @@ async function companyPanel(container, company, version) {
     const photo = await upload(node.elements.foto.files[0], company.id);
     await save('food_itens', {
       nome: data.nome.trim(), descricao: data.descricao.trim(), categoria: data.categoria.trim(),
+      tipo: data.tipo, tamanho: data.tipo === 'marmita' ? (data.tamanho || '').trim() : '',
       preco: Number(data.preco), ativo: !!data.ativo,
       adicionais: new FormData(node).getAll('adicionais'),
       foto: photo || (data.remover_foto ? null : item?.foto || null),
     }, item?.id);
   };
-  const catalog = section('Meu cardápio',
-    el('p', {}, 'Este módulo atende lanchonetes, restaurantes e marmitarias. Cada estabelecimento administra seu próprio cardápio e seus pedidos.'),
-    el('p', {}, 'Sem foto, o cliente verá um ícone ilustrativo conforme a categoria. Você pode cadastrar uma foto real a qualquer momento.'),
-    el('datalist', { id: 'food-categorias' }, ['Lanches', 'Refeições', 'Marmitas', 'Porções', 'Pizzas', 'Bebidas', 'Sobremesas'].map(value => el('option', { value }))),
-    editor('Adicionar item', itemFields(), saveItem()),
-    ...items.map(item => editor(item.nome + ' · ' + currency(item.preco) + (item.ativo ? '' : ' · Esgotado'), itemFields(item), saveItem(item))));
-  const extrasPanel = section('Adicionais',
+  const visibleItems = items.filter(item => permittedType(profile.modalidade, item.tipo));
+  const catalog = mode ? section('Meu cardápio · ' + mode.label,
+    el('p', {}, 'Cada estabelecimento administra seu próprio cardápio e seus pedidos.'),
+    el('p', {}, 'Sem foto, o cliente verá o ícone do tipo de produto. Você pode cadastrar uma foto real a qualquer momento.'),
+    el('datalist', { id: 'food-categorias' }, mode.categories.map(value => el('option', { value }))),
+    editor('Adicionar produto', itemFields(), saveItem()),
+    ...visibleItems.map(item => editor(item.nome + ' · ' + currency(item.preco) + (item.ativo ? '' : ' · Esgotado'), itemFields(item), saveItem(item))),
+    items.length > visibleItems.length ? el('p', {}, 'Há produtos de outra modalidade preservados e fora deste cardápio. Consulte a administração para mudar a modalidade.') : null)
+    : section('Meu cardápio', el('p', {}, 'A administração precisa definir sua modalidade antes do cadastro de produtos.'));
+  const extrasPanel = section(mode?.extras || 'Adicionais',
     form('Cadastrar adicional', [
       field('Nome', input('nome', { required: true, maxlength: 100 })),
       field('Preço (R$)', input('preco', { type: 'number', min: 0, max: 9999, step: '.01', required: true })),
@@ -225,7 +255,7 @@ async function companyPanel(container, company, version) {
       notify('Configurações salvas.');
     }));
   settings.id = 'identidade';
-  container.append(el('div', { class: 'grid' }, catalog, extrasPanel), settings);
+  container.append(el('div', { class: 'grid' }, catalog, mode ? extrasPanel : null), settings);
   await refreshOrders();
   if (version === screenVersion) timer = setInterval(() => { if (db.session && !document.hidden) run(refreshOrders); }, 10000);
 }

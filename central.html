@@ -16,6 +16,8 @@ import { access } from './clinica/acesso.js';
 import { app, dateKey, el, field, form, input, notify, section, select } from './core/ui.js';
 import { currentPlan, planOptions } from './core/planos.js?v=20261206';
 
+import { foodModes, modeOptions } from './alimentacao/modalidades.js?v=20261207-modalidades';
+
 const segments = { clinic: 'Clínicas', barber: 'Barbearias', food: 'Alimentação' };
 let filter = '', search = '', state = '';
 
@@ -54,14 +56,40 @@ async function render() {
       }
       trialDays.addEventListener('input', updateTrialDate);
       updateTrialDate();
+      let modeField = null;
+      if (company.key === 'food') {
+        const modeControl = select('modalidade', [['', 'Selecione a modalidade'], ...modeOptions()], company.modalidade || '');
+        const modeStatus = el('p', { role: 'status', 'aria-live': 'polite' },
+          company.modalidade ? 'Modalidade liberada: ' + foodModes[company.modalidade]?.label : 'Aguardando sua liberação de modalidade.');
+        modeControl.onchange = async () => {
+          const previous = company.modalidade || '';
+          const next = modeControl.value;
+          if (!foodModes[next]) { modeControl.value = previous; return; }
+          modeControl.disabled = true;
+          modeStatus.textContent = 'Salvando modalidade…';
+          try {
+            await db.rpc('food_admin_modalidade', { p_empresa: company.id, p_modalidade: next });
+            company.modalidade = next;
+            modeStatus.textContent = foodModes[next].label + ' liberada. O painel do cliente será atualizado automaticamente em alguns segundos.';
+            notify('Modalidade atualizada.');
+          } catch (error) {
+            modeControl.value = previous;
+            modeStatus.textContent = 'Não foi possível salvar a modalidade. Tente novamente.';
+            notify(error.message, true);
+          } finally { modeControl.disabled = false; }
+        };
+        modeField = el('div', {}, field('Modalidade de Alimentação — salva ao selecionar', modeControl), modeStatus,
+          el('p', {}, 'Só a administração altera esta modalidade. Produtos incompatíveis ficam fora do cardápio sem apagar os cadastros.'));
+      }
       return section(company.nome,
         el('p', {}, segments[company.key] + ' · ' + status(company) + ' · ' + company.slug),
+        modeField,
         request ? el('p', {}, 'Upgrade solicitado para ' +
           (currentPlan(request.plano)?.name || request.plano)) : null,
         form('Salvar assinatura', [
           field('Plano mensal', planControl),
           field('Vencimento', input('vence_em', { type: 'date', value: company.vence_em })),
-          field('Ativar agendamento público', input('ativa', { type: 'checkbox', checked: company.ativa })),
+          field(company.key === 'food' ? 'Ativar cardápio público' : 'Ativar agendamento público', input('ativa', { type: 'checkbox', checked: company.ativa })),
         ], async data => {
           await db.rpc(company.key + '_admin_salvar', {
             p_empresa: company.id, p_plano: data.plano,
