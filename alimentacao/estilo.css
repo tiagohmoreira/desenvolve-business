@@ -48,6 +48,6 @@ textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; 
 .food-mais-botoes { display: flex; flex-wrap: wrap; gap: .5rem; }
 .food-mais-botoes button { flex: 0 1 auto; width: auto; margin: 0; }
 @media (max-width: 480px) {
- .food-publico #carrinho .food-carrinho-item { grid-template-columns: minmax(0,1fr) 44px; grid-template-areas: 'descricao remover' 'controles remover'; gap: .4rem .65rem; }
+ .food-publico #carrinho .food-carrinho-item { grid-template-columns: minmax(0,1fr) 44px; grid-template-areas: 'descricao descricao' 'controles remover'; gap: .4rem .65rem; }
  .food-carrinho-controles > strong { margin-left: auto; }
 }
