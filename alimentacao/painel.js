@@ -1,0 +1,229 @@
+import { db } from './supabase.js';
+import { access } from './acesso.js';
+import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
+import { planHeader, planCards } from '../core/planos.js?v=alimentacao-20261207';
+
+let selectedCompany = new URLSearchParams(location.search).get('empresa');
+let ordersDate = dateKey(new Date());
+let timer;
+let screenVersion = 0;
+const statusLabels = {
+  recebido: 'Recebido', preparando: 'Em preparação', saiu_entrega: 'Saiu para entrega',
+  pronto_retirada: 'Pronto para retirada', entregue: 'Entregue', cancelado: 'Cancelado',
+};
+const imageTypes = 'image/jpeg,image/png,image/webp,image/avif';
+
+function imageControl(title, name = 'foto') {
+  return field(title, input(name, { type: 'file', accept: imageTypes }));
+}
+async function upload(file, companyId) {
+  if (!file?.size) return null;
+  if (!imageTypes.split(',').includes(file.type) || file.size > 3145728) throw new Error('Use uma imagem JPG, PNG, WebP ou AVIF de até 3 MB.');
+  return db.upload(companyId, file);
+}
+function editor(title, controls, save) {
+  return el('details', {}, el('summary', {}, title), form('Salvar', controls, save));
+}
+
+async function render() {
+  clearInterval(timer);
+  const version = ++screenVersion;
+  const [companies, profiles] = await Promise.all([
+    db.list('empresas', { select: 'id,nome', segmento: 'eq.alimentacao', order: 'nome' }),
+    db.list('food_perfis', { select: 'empresa_id,slug' }),
+  ]);
+  if (version !== screenVersion) return;
+  const owned = companies.filter(company => profiles.some(profile => profile.empresa_id === company.id));
+  const company = owned.find(row => row.id === selectedCompany) || owned[0];
+  selectedCompany = company?.id;
+  const container = el('div', { id: 'painel', class: 'hero painel-profissional food-painel' });
+  if (!company) container.append(el('h1', {}, 'Seu negócio de alimentação'));
+  if (owned.length > 1) {
+    const chooser = select('empresa', owned.map(row => [row.id, row.nome]), company.id);
+    chooser.onchange = () => run(async () => { selectedCompany = chooser.value; await render(); });
+    container.append(field('Estabelecimento', chooser));
+  }
+  if (company) await companyPanel(container, company, version);
+  const registration = form('Cadastrar estabelecimento', [
+    field('Nome do estabelecimento', input('nome', { required: true, minlength: 2, maxlength: 150 })),
+    field('Endereço do cardápio', input('slug', { required: true, minlength: 3, maxlength: 60, pattern: '[a-z0-9]+(-[a-z0-9]+)*', placeholder: 'minha-lanchonete' })),
+  ], async data => {
+    selectedCompany = await db.rpc('food_cadastrar', { p_nome: data.nome, p_slug: data.slug });
+    await render();
+    notify('Estabelecimento cadastrado. A administração geral pode liberar a assinatura ou um período de teste.');
+  });
+  container.append(company ? el('details', {}, el('summary', {}, 'Cadastrar outro estabelecimento'), registration)
+    : section('Comece pelo cadastro', registration));
+  if (version !== screenVersion) return;
+  app.querySelector('#painel')?.remove();
+  app.append(container);
+}
+
+async function companyPanel(container, company, version) {
+  const tenant = { empresa_id: 'eq.' + company.id };
+  const [profiles, subscriptions, items, extras, requests] = await Promise.all([
+    db.list('food_perfis', tenant), db.list('food_assinaturas', tenant),
+    db.list('food_itens', { ...tenant, order: 'categoria,nome' }),
+    db.list('food_adicionais', { ...tenant, order: 'nome' }),
+    db.list('business_upgrade_solicitacoes', tenant),
+  ]);
+  const profile = profiles[0], subscription = subscriptions[0];
+  const active = subscription.ativa && (!subscription.vence_em || subscription.vence_em >= dateKey(new Date()));
+  const logo = db.media(profile.logo);
+  container.append(planHeader(company, subscription, active, logo ? el('img', { src: logo, class: 'logo', alt: company.nome }) : null));
+  const publicLink = new URL('index.html', location.href);
+  publicLink.searchParams.set('loja', profile.slug);
+  container.append(el('div', { class: 'painel-link-publico linha' },
+    el('a', { href: publicLink.href, target: '_blank', rel: 'noopener' }, 'Abrir cardápio dos clientes'),
+    el('span', {}, profile.aberto ? 'Recebendo pedidos' : 'Fechado para novos pedidos'),
+    button('Copiar link do cardápio', () => run(async () => {
+      await navigator.clipboard.writeText(publicLink.href);
+      notify('Link do cardápio copiado.');
+    }), 'secundario')));
+  if (!active) container.append(el('p', {}, 'A administração precisa ativar a assinatura ou o teste para liberar o cardápio público.'));
+
+  const orders = section('Pedidos');
+  orders.className = 'painel-agenda';
+  const day = input('data', { type: 'date', required: true, value: ordersDate });
+  const filter = select('status', [['', 'Todos os pedidos'], ...Object.entries(statusLabels)]);
+  filter.required = false;
+  const overview = el('div', { class: 'food-resumo' });
+  const orderList = el('div');
+  let request = 0;
+  async function refreshOrders() {
+    const current = ++request;
+    if (!day.value || !day.validity.valid) return;
+    const next = new Date(day.value + 'T12:00:00-03:00');
+    next.setUTCDate(next.getUTCDate() + 1);
+    const rows = await db.list('food_pedidos', {
+      ...tenant, order: 'criado_em.desc', limit: 200,
+      and: '(criado_em.gte.' + day.value + 'T00:00:00-03:00,criado_em.lt.' + dateKey(next) + 'T00:00:00-03:00)',
+    });
+    if (current !== request || version !== screenVersion) return;
+    overview.replaceChildren(...[
+      ['Recebidos', rows.filter(row => row.status === 'recebido').length],
+      ['Em preparação', rows.filter(row => row.status === 'preparando').length],
+      ['Em entrega ou retirada', rows.filter(row => ['saiu_entrega', 'pronto_retirada'].includes(row.status)).length],
+    ].map(([title, count]) => el('div', { class: 'food-contador' }, el('small', {}, title), el('strong', {}, String(count)))));
+    const visible = rows.filter(row => !filter.value || row.status === filter.value);
+    orderList.replaceChildren(...visible.map(row => {
+      const nextStatus = {
+        recebido: 'preparando',
+        preparando: row.modalidade === 'entrega' ? 'saiu_entrega' : 'pronto_retirada',
+        saiu_entrega: 'entregue', pronto_retirada: 'entregue',
+      }[row.status];
+      async function change(status, payment = null) {
+        await db.rpc('food_atualizar_pedido', {
+          p_empresa: company.id, p_pedido: row.id, p_status: status, p_pagamento: payment,
+        });
+        await refreshOrders();
+        notify('Pedido atualizado.');
+      }
+      return el('article', { class: 'item' },
+        el('h3', {}, row.id.slice(0, 8) + ' · ' + row.cliente),
+        el('p', {}, dateTime(row.criado_em) + ' · ' + statusLabels[row.status]),
+        el('p', {}, row.modalidade === 'entrega' ? 'Entrega · ' + row.endereco : 'Retirada no estabelecimento'),
+        ...row.itens.map(item => el('p', {}, item.quantidade + ' × ' + item.nome +
+          (item.adicionais.length ? ' + ' + item.adicionais.map(extra => extra.nome).join(', ') : '') +
+          ' · ' + currency(item.quantidade * item.preco_unitario))),
+        row.observacao ? el('p', {}, 'Observação · ' + row.observacao) : null,
+        el('p', {}, 'Produtos ' + currency(row.subtotal) + ' · Entrega ' + currency(row.taxa_entrega)),
+        el('h3', {}, 'Total ' + currency(row.total)),
+        el('p', {}, (row.forma_pagamento === 'pix' ? 'Pix' : row.forma_pagamento === 'na_entrega' ? 'Pagamento na entrega' : 'Pagamento na retirada') +
+          ' · ' + (row.pagamento === 'confirmado' ? 'Recebimento confirmado' : 'Recebimento pendente')),
+        el('div', { class: 'linha' },
+          nextStatus ? button(statusLabels[nextStatus], () => run(() => change(nextStatus))) : null,
+          row.pagamento !== 'confirmado' && row.status !== 'cancelado'
+            ? button('Confirmar recebimento', () => run(() => change(null, 'confirmado')), 'secundario') : null,
+          ['recebido', 'preparando'].includes(row.status) ? button('Cancelar pedido', () => run(async () => {
+            if (confirm('Cancelar este pedido?')) await change('cancelado');
+          }), 'secundario') : null,
+          whatsapp(row.telefone, 'Olá, ' + row.cliente + '! Aqui é da ' + company.nome + ', sobre seu pedido ' + row.id.slice(0, 8) + '.', 'WhatsApp do cliente')));
+    }));
+    if (!visible.length) orderList.append(el('p', {}, 'Nenhum pedido para este filtro.'));
+    if (rows.length === 200) orderList.append(el('p', {}, 'Mostrando os 200 pedidos mais recentes desta data.'));
+  }
+  day.onchange = () => { if (day.value) { ordersDate = day.value; run(refreshOrders); } };
+  filter.onchange = () => run(refreshOrders);
+  orders.append(overview, el('div', { class: 'agenda-controles' }, field('Data dos pedidos', day),
+    button('Atualizar pedidos', () => run(refreshOrders), 'secundario')), field('Situação', filter), orderList);
+  container.append(orders);
+
+  const plansSection = section('Escolha seu plano', planCards(subscription, requests[0], db, company.id, 'food'));
+  plansSection.id = 'planos';
+  plansSection.className = 'painel-planos';
+  container.append(plansSection);
+  async function save(table, data, id) {
+    await db.mutate(table, id ? 'PATCH' : 'POST',
+      id ? { ...tenant, id: 'eq.' + id } : {}, id ? data : { ...data, empresa_id: company.id });
+    await render();
+    notify('Alterações salvas.');
+  }
+  function itemFields(item = {}) {
+    return [
+      field('Nome', input('nome', { value: item.nome, required: true, minlength: 2, maxlength: 150 })),
+      field('Descrição e ingredientes', el('textarea', { name: 'descricao', maxlength: 1000, rows: 3 }, item.descricao || '')),
+      field('Categoria', input('categoria', { value: item.categoria || 'Lanches', required: true, maxlength: 80 })),
+      field('Preço (R$)', input('preco', { type: 'number', min: 0, max: 9999, step: '.01', value: item.preco, required: true })),
+      imageControl('Foto do item (até 3 MB)'),
+      item.foto ? field('Remover foto', input('remover_foto', { type: 'checkbox' })) : null,
+      el('div', {}, el('p', {}, 'Adicionais permitidos'),
+        ...extras.map(extra => field(extra.nome + ' · ' + currency(extra.preco) + (extra.ativo ? '' : ' · Indisponível'),
+          input('adicionais', { type: 'checkbox', value: extra.id, checked: item.adicionais?.includes(extra.id) })))),
+      field('Disponível no cardápio', input('ativo', { type: 'checkbox', checked: item.ativo !== false })),
+    ];
+  }
+  const saveItem = item => async (data, node) => {
+    const photo = await upload(node.elements.foto.files[0], company.id);
+    await save('food_itens', {
+      nome: data.nome.trim(), descricao: data.descricao.trim(), categoria: data.categoria.trim(),
+      preco: Number(data.preco), ativo: !!data.ativo,
+      adicionais: new FormData(node).getAll('adicionais'),
+      foto: photo || (data.remover_foto ? null : item?.foto || null),
+    }, item?.id);
+  };
+  const catalog = section('Meu cardápio',
+    editor('Adicionar item', itemFields(), saveItem()),
+    ...items.map(item => editor(item.nome + ' · ' + currency(item.preco) + (item.ativo ? '' : ' · Esgotado'), itemFields(item), saveItem(item))));
+  const extrasPanel = section('Adicionais',
+    form('Cadastrar adicional', [
+      field('Nome', input('nome', { required: true, maxlength: 100 })),
+      field('Preço (R$)', input('preco', { type: 'number', min: 0, max: 9999, step: '.01', required: true })),
+    ], data => save('food_adicionais', { nome: data.nome.trim(), preco: Number(data.preco), ativo: true })),
+    ...extras.map(extra => editor(extra.nome + ' · ' + currency(extra.preco), [
+      field('Nome', input('nome', { value: extra.nome, required: true, maxlength: 100 })),
+      field('Preço (R$)', input('preco', { type: 'number', min: 0, max: 9999, step: '.01', value: extra.preco, required: true })),
+      field('Disponível', input('ativo', { type: 'checkbox', checked: extra.ativo })),
+    ], data => save('food_adicionais', { nome: data.nome.trim(), preco: Number(data.preco), ativo: !!data.ativo }, extra.id))));
+  const settings = section('Identidade, entrega e pagamentos',
+    form('Salvar configurações', [
+      field('Nome do estabelecimento', input('nome', { value: company.nome, required: true, minlength: 2, maxlength: 150 })),
+      imageControl('Logomarca (até 3 MB)', 'logo'),
+      profile.logo ? field('Remover logomarca', input('remover_logo', { type: 'checkbox' })) : null,
+      field('WhatsApp com DDI e DDD', input('whatsapp', { type: 'tel', value: profile.whatsapp })),
+      field('Chave Pix', input('pix', { value: profile.pix, maxlength: 150 })),
+      el('p', {}, 'Copie a chave Pix do banco e salve para oferecer Pix aos clientes. Confira o recebimento no banco antes de confirmar no pedido.'),
+      field('Taxa fixa de entrega (R$)', input('taxa_entrega', { type: 'number', min: 0, max: 999, step: '.01', value: profile.taxa_entrega, required: true })),
+      field('Aceitar entrega', input('entrega', { type: 'checkbox', checked: profile.entrega })),
+      field('Aceitar retirada', input('retirada', { type: 'checkbox', checked: profile.retirada })),
+      field('Aceitar pagamento na entrega ou retirada', input('pagamento_local', { type: 'checkbox', checked: profile.pagamento_local })),
+      field('Aberto para novos pedidos', input('aberto', { type: 'checkbox', checked: profile.aberto })),
+    ], async (data, node) => {
+      const phone = digits(data.whatsapp);
+      if (phone && !/^[1-9][0-9]{9,14}$/.test(phone)) throw new Error('Informe o WhatsApp com DDI e DDD.');
+      const image = await upload(node.elements.logo.files[0], company.id);
+      await db.mutate('food_perfis', 'PATCH', tenant, {
+        whatsapp: phone, pix: data.pix.trim(), taxa_entrega: Number(data.taxa_entrega),
+        entrega: !!data.entrega, retirada: !!data.retirada, pagamento_local: !!data.pagamento_local, aberto: !!data.aberto,
+        logo: image || (data.remover_logo ? null : profile.logo),
+      });
+      if (data.nome.trim() !== company.nome) await db.mutate('empresas', 'PATCH', { id: 'eq.' + company.id }, { nome: data.nome.trim() });
+      await render();
+      notify('Configurações salvas.');
+    }));
+  settings.id = 'identidade';
+  container.append(el('div', { class: 'grid' }, catalog, extrasPanel), settings);
+  await refreshOrders();
+  if (version === screenVersion) timer = setInterval(() => { if (!document.hidden) run(refreshOrders); }, 10000);
+}
+access('Painel de alimentação', render, true);
