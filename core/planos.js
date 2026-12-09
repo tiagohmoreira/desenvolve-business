@@ -78,12 +78,12 @@ export function planCards(subscription, requested, db, companyId, segment = 'app
       essencial: 'Cardápio online, pedidos, Pix, entrega e acompanhamento por status.',
       profissional: 'Tudo do Essencial, mais previsão de preparo e controle de caixa.',
       premium: 'Tudo do Profissional, mais rastreamento do entregador.',
-    }[plan.id] : segment === 'auto' && plan.id === 'essencial' ? 'Vitrine de veículos, quatro fotos por carro, equipamentos e histórico de vendidos.' : plan.description;
+    }[plan.id] : segment === 'auto' ? {essencial:'Vitrine de veículos, quatro fotos por carro, equipamentos e histórico de vendidos.',profissional:'Tudo do Essencial, mais publicação de veículos no Instagram da loja.',premium:plan.description}[plan.id] : plan.description;
     const detail = segment === 'food' ? {
       essencial: 'O estabelecimento confirma os recebimentos e atualiza os pedidos pelo painel.',
       profissional: 'Liberação pela administração. Inclui fila, recebimentos, despesas, devoluções e conferência.',
       premium: 'Rastreamento em desenvolvimento. Requer localização compartilhada pelo entregador.',
-    }[plan.id] : segment === 'auto' && plan.id === 'essencial' ? 'Cadastro por marca e modelo, catálogo individual e contato por WhatsApp.' : plan.detail;
+    }[plan.id] : segment === 'auto' ? {essencial:'Cadastro por marca e modelo, catálogo individual e contato por WhatsApp.',profissional:'Publicação direta em preparação. Depende de conta profissional conectada e aprovação da integração pela Meta.',premium:plan.detail}[plan.id] : plan.detail;
     cards.append(el('article', { class: 'plano-card' + (selected ? ' atual' : '') },
       (plan.developing && !(segment === 'food' && plan.id === 'profissional')) ? el('span', { class: 'plano-desenvolvimento' }, 'Em desenvolvimento') : null,
       el('h3', {}, plan.name),

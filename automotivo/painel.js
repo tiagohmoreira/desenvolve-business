@@ -1,7 +1,7 @@
 import { db } from './supabase.js';
 import { access } from './acesso.js';
 import { app, button, currency, dateKey, digits, el, field, form, input, notify, run, section, select } from '../core/ui.js';
-import { planHeader, planCards } from '../core/planos.js?v=automotivo-20261208';
+import { planHeader, planCards } from '../core/planos.js?v=instagram-plan-20261208';
 import { vehicleSelectors } from './catalogo.js?v=20261208';
 import { equipment, fuels, imageTypes, transmissions, validatePhotos, vehicleData, carName } from './modelo.js';
 import { carousel, placeholder } from './galeria.js';
