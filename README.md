@@ -74,3 +74,28 @@ Validação:
 - `node --experimental-vm-modules tests/alimentacao_gestao.mjs`
 - `supabase/tests/alimentacao_gestao.sql` e
   `supabase/tests/alimentacao_modalidades.sql` no SQL Editor (fixtures revertidas).
+
+## Automotivo
+
+- Painel dos lojistas: `automotivo/painel.html`.
+- Vitrine individual: `automotivo/index.html?loja=ENDERECO`.
+- Administração: `central.html`, segmento Automotivo. Somente a central altera assinatura e teste.
+
+Os veículos são persistidos por empresa no Supabase. O lojista cadastra marca, modelo,
+versão, anos, preço e quilometragem; marca equipamentos e informa câmbio e combustível.
+Cada veículo tem até quatro fotos. O painel valida o lote antes do primeiro upload e o
+bucket `automotivo-midia` limita cada arquivo a **2.000.000 bytes** (2 MB), com JPG,
+PNG, WebP e AVIF. Sem fotos, usa um contorno de carro no padrão escuro e dourado.
+A primeira foto preenchida é a capa; o cartão permite deslizar e usar Anterior/Próxima.
+
+Marcar como vendido oculta o anúncio em novas consultas públicas imediatamente e mantém
+o registro privado. Vitrines já abertas consultam o estoque a cada 15 segundos e quando
+voltam ao primeiro plano. Reativar devolve o anúncio ao catálogo se a opção Exibir na
+vitrine estiver marcada e a assinatura estiver ativa. Links de carros indisponíveis
+mostram um aviso. Equipamentos são informados pela loja; Completo não marca itens sozinho.
+As fotos ficam em bucket público; retirar um anúncio do catálogo não revoga URLs de fotos.
+
+Validação: `node --experimental-vm-modules tests/automotivo.mjs` e
+`supabase/tests/automotivo.sql` (dados temporários revertidos). A base SQL verifica
+isolamento por loja, limites, assinatura, vendido e reativação. O teste JS usa os
+módulos reais com DOM simulado; não substitui a revisão visual no navegador.

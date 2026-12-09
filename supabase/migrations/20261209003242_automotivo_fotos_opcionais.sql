@@ -1,0 +1,1 @@
+alter table public.auto_veiculos drop constraint auto_veiculos_fotos_check; alter table public.auto_veiculos add constraint auto_veiculos_fotos_check check(cardinality(fotos) between 0 and 4 and array_position(fotos,null) is null); alter table public.auto_veiculos alter column fotos set default '{}';
