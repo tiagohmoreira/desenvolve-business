@@ -78,7 +78,7 @@ export function planCards(subscription, requested, db, companyId, segment = 'app
       essencial: 'Cardápio online, pedidos, Pix, entrega e acompanhamento por status.',
       profissional: 'Tudo do Essencial, mais previsão de preparo e controle de caixa.',
       premium: 'Tudo do Profissional, mais rastreamento do entregador.',
-    }[plan.id] : segment === 'auto' ? {essencial:'Vitrine de veículos, quatro fotos por carro, equipamentos e histórico de vendidos.',profissional:'Tudo do Essencial, mais publicação de veículos no Instagram da loja.',premium:plan.description}[plan.id] : plan.description;
+    }[plan.id] : segment === 'auto' ? {essencial:'Vitrine de veículos, quatro fotos por carro, equipamentos e histórico de vendidos.',profissional:'Tudo do Essencial, mais locação com simulação, propostas e PDF. Publicação no Instagram em preparação.',premium:plan.description}[plan.id] : plan.description;
     const detail = segment === 'food' ? {
       essencial: 'O estabelecimento confirma os recebimentos e atualiza os pedidos pelo painel.',
       profissional: 'Liberação pela administração. Inclui fila, recebimentos, despesas, devoluções e conferência.',

@@ -56,6 +56,9 @@ async function database(path, options = {}, authenticated = true) {
 }
 
 export const db = {
+  async instagram(action, data) {
+    return request('/functions/v1/automotivo-instagram', { method:'POST', token:await token(), body:{ action, ...data } });
+  },
   get session() { return session; },
   async login(email, password) {
     return save(await request('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }));

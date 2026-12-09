@@ -1,0 +1,40 @@
+begin;
+do $test$
+declare u uuid;c uuid;v uuid;slug text;one jsonb;two jsonb;code1 text:=repeat('a',64);code2 text:=repeat('b',64);day date:=(now() at time zone 'America/Sao_Paulo')::date+2;blocked boolean:=false;
+begin
+ select proprietario_id into strict u from public.empresas where nome='Desenvolve Carros' and segmento='automotivo';
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ set local role authenticated;
+ slug:='teste-locacao-'||substr(gen_random_uuid()::text,1,8);
+ c:=public.auto_cadastrar('TESTE LOCAÇÃO',slug);
+ update public.auto_perfis set locacao_texto='V1: responsabilidade de {{nome}}.' where empresa_id=c;
+ insert into public.auto_veiculos(empresa_id,marca,modelo,ano_fabricacao,ano_modelo,km,preco,cambio,combustivel,fotos,venda_ativa,aluguel_ativo,diaria)
+ values(c,'Volkswagen','Fox',2014,2015,100000,45000,'manual','flex','{}',true,true,120) returning id into v;
+ reset role;
+ update public.auto_assinaturas set ativa=true,plano='profissional',vence_em=current_date+30 where empresa_id=c;
+ set local role anon;
+ one:=public.auto_locacao_solicitar(slug,v,'Cliente Teste','5514999999999','Rua Teste, 123 - Ourinhos/SP - CEP 19900-000',day,3,code1);
+ if (one->>'total')::numeric<>360 or one->>'status'<>'simulacao' or one->>'pagamento'<>'pendente' then raise exception 'Invalid simulation';end if;
+ if public.auto_locacao_solicitar(slug,v,'Cliente Teste','5514999999999','Rua Teste, 123 - Ourinhos/SP - CEP 19900-000',day,3,code1)->>'id'<>one->>'id' then raise exception 'Idempotency failed';end if;
+ if public.auto_locacao_consultar(repeat('f',64)) is not null then raise exception 'Invalid code exposed proposal';end if;
+ set local role authenticated;
+ update public.auto_perfis set locacao_texto='V2: texto futuro.' where empresa_id=c;
+ if (select texto_padrao from public.auto_locacao_propostas where id=(one->>'id')::uuid)<>'V1: responsabilidade de {{nome}}.' then raise exception 'Old text changed';end if;
+ set local role anon;
+ two:=public.auto_locacao_solicitar(slug,v,'Outro Cliente','5514999999998','Rua Outra, 50 - Ourinhos/SP - CEP 19900-000',day,2,code2);
+ if two->>'texto_padrao'<>'V2: texto futuro.' or (two->>'texto_versao')::int<=(one->>'texto_versao')::int then raise exception 'New text missing';end if;
+ set local role authenticated;
+ perform public.auto_locacao_decidir(c,(one->>'id')::uuid,'aprovar');
+ if (select pagamento from public.auto_locacao_propostas where id=(one->>'id')::uuid)<>'pendente' then raise exception 'Approval confirmed payment';end if;
+ begin perform public.auto_locacao_decidir(c,(two->>'id')::uuid,'aprovar');exception when raise_exception then blocked:=true;end;
+ if not blocked then raise exception 'Overlapping approval allowed';end if;
+ perform public.auto_locacao_decidir(c,(one->>'id')::uuid,'confirmar_pagamento');
+ if (select pagamento from public.auto_locacao_propostas where id=(one->>'id')::uuid)<>'confirmado' then raise exception 'Payment not confirmed';end if;
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ if exists(select 1 from public.auto_locacao_propostas where empresa_id=c) then raise exception 'Other owner reads client details';end if;
+ reset role;
+ if has_table_privilege('authenticated','public.auto_instagram_conexoes','select') or has_table_privilege('anon','public.auto_instagram_conexoes','select') then raise exception 'Instagram credentials exposed';end if;
+ if has_function_privilege('authenticated','public.auto_ig_reservar(uuid,uuid,uuid,text,text[])','execute') then raise exception 'Internal publisher callable';end if;
+end $test$;
+rollback;
+select 'PASS: snapshot/versioned rental terms, three diárias = 360, private proposals, idempotency, approval separated from payment, overlapping approvals blocked and Instagram secrets denied; rolled back' result;

@@ -110,3 +110,30 @@ O catálogo não consulta placas nem preenche quilometragem, preço ou equipamen
 Nomes antigos fora da base são preservados na edição como "cadastro atual".
 O cabeçalho e os cartões de planos reutilizam os mesmos componentes das clínicas e
 barbearias. Solicitações de upgrade passam pelas políticas de proprietário do Automotivo.
+
+## Locação no plano Profissional/Premium
+
+O lojista pode oferecer venda, locação ou ambas. A locação ativa no plano Profissional
+ou Premium inclui formulário de simulação com nome, WhatsApp, período e endereço por
+CEP (ViaCEP; número e complemento manuais), proposta privada e PDF para impressão.
+Os valores são calculados no servidor, sem depender do valor enviado pelo navegador.
+O texto-padrão da loja aceita variáveis descritas no painel e é copiado para cada
+proposta com a versão usada; editar o texto não muda propostas anteriores.
+
+A proposta começa como simulação, sem reserva nem confirmação de pagamento. Somente
+seu proprietário pode aprovar/recusar/cancelar e confirmar o recebimento separadamente.
+Aprovações concorrentes são serializadas por carro, e períodos aprovados sobrepostos
+são rejeitados. O período usa datas e diárias; os horários devem ser ajustados com a loja.
+O PDF é uma proposta com as condições fornecidas pela loja, não uma declaração de que
+a contratação e os procedimentos já estão concluídos. Sem texto, o PDF informa a ausência.
+
+PDF-LIB 1.17.1 é distribuído localmente com licença MIT. O PDF usa fonte com suporte a
+português; símbolos incompatíveis geram um aviso, sem alterar cláusulas silenciosamente.
+Testes: `node tests/locacao-pdf.mjs`, `node tests/instagram-integration.mjs`,
+`node --experimental-vm-modules tests/automotivo.mjs` e `supabase/tests/locacao_propostas.sql`.
+As amostras de PDF usadas nos testes são temporárias; não contêm dados de clientes reais.
+
+A integração Instagram tem código de conexão por lojista e publicação revisada, mas
+fica fechada enquanto faltarem os segredos e a liberação central. Veja a preparação
+em `supabase/functions/automotivo-instagram/README.md`. OAuth e publicação foram
+verificados com respostas simuladas, e ainda exigem conta real e aprovação Meta.

@@ -1,4 +1,4 @@
-import { db } from './supabase.js';
+import { db } from './supabase.js?v=20261208-rental';
 import { app, button, el, field, form, input, notify, run, section } from '../core/ui.js';
 
 export function access(title, render, signup = false) {

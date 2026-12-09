@@ -28,17 +28,17 @@ const button=(label,onclick,className)=>el('button',{type:'button',onclick,class
 const select=(name,options,selected)=>el('select',{name,value:selected??options[0]?.[0]},options.map(([value,label])=>el('option',{value},label)));
 const form=(title,controls,submit)=>el('form',{submit},...controls,el('button',{type:'submit'},title));
 const row={id:'vehicle-1',empresa_id:'company',marca:'VW',modelo:'Fox',versao:'Comfortline',ano_fabricacao:2014,ano_modelo:2015,km:100000,preco:45000,cambio:'manual',combustivel:'flex',cor:'Preto',completo:true,equipamentos:['ar_condicionado'],descricao:'Bom estado',fotos:['a','b','c','d'],publicado:true,status:'disponivel'};
-async function harness(path,search='?loja=teste'){
- const app=el('main'),car=structuredClone(row),shop={nome:'Loja Teste',slug:'teste',cidade:'Ourinhos/SP',logo:null,whatsapp:'5514999999999',veiculos:[car]};
+async function harness(path,search='?loja=teste',settings={}){
+ const app=el('main'),car=Object.assign(structuredClone(row),settings.car||{}),shop={nome:'Loja Teste',slug:'teste',locacao_liberada:settings.plan==='profissional',cidade:'Ourinhos/SP',logo:null,whatsapp:'5514999999999',veiculos:[car]};
  const calls={upload:0,mutate:0,rpc:[]};let interval;
  const location={search,href:'https://test.invalid/automotivo/index.html'+search,pathname:'/automotivo/index.html'};
- const context=vm.createContext({URL,URLSearchParams,Intl,Date,console,location,navigator:{clipboard:{writeText:async()=>{}}},
- fetch:async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(url,'utf8'))}),
+ const context=vm.createContext({URL,URLSearchParams,Intl,Date,console,location,crypto,Uint8Array,AbortController,Blob,navigator:{clipboard:{writeText:async()=>{}}},
+ fetch:async url=>({ok:true,json:async()=>String(url).includes('viacep.com.br')?{logradouro:'Rua Teste',bairro:'Centro',localidade:'Ourinhos',uf:'SP'}:JSON.parse(fs.readFileSync(url,'utf8'))}),
  document:{hidden:false,addEventListener:()=>{}},setInterval:fn=>{interval=fn;},setTimeout,clearTimeout});
  const ui={app,el,button,field,form,input,section,select,notify:()=>{},run:async action=>{await action();return true;},digits:x=>String(x).replace(/\D/g,''),dateKey:()=> '2026-12-08',currency:x=>'R$ '+Number(x).toFixed(2),whatsapp:(phone,text,label)=>el('a',{href:'https://wa.me/'+phone+'?text='+encodeURIComponent(text)},label)};
- const db={media:path=>'https://img.invalid/'+path,session:{},upload:async()=>{calls.upload++;return 'uploaded';},removeMedia:async()=>{},
- list:async(table)=>({empresas:[{id:'company',nome:'Loja Teste'}],auto_perfis:[{empresa_id:'company',slug:'teste',whatsapp:shop.whatsapp,cidade:shop.cidade,logo:null}],auto_assinaturas:[{empresa_id:'company',plano:'essencial',ativa:true,vence_em:'2027-01-01'}],auto_veiculos:[car],business_upgrade_solicitacoes:[]})[table],
- mutate:async()=>{calls.mutate++;},rpc:async(name,data)=>{calls.rpc.push([name,data]);if(name==='auto_vitrine')return shop;if(name==='auto_vendido')car.status=data.p_vendido?'vendido':'disponivel';},};
+ const db={instagram:async()=>({configurado:false,conectado:false}),media:path=>'https://img.invalid/'+path,session:{},upload:async()=>{calls.upload++;return 'uploaded';},removeMedia:async()=>{},
+ list:async(table)=>({empresas:[{id:'company',nome:'Loja Teste'}],auto_perfis:[{empresa_id:'company',slug:'teste',whatsapp:shop.whatsapp,cidade:shop.cidade,logo:null}],auto_assinaturas:[{empresa_id:'company',plano:settings.plan||'essencial',ativa:true,vence_em:'2027-01-01'}],auto_veiculos:[car],business_upgrade_solicitacoes:[],auto_locacao_propostas:[]})[table],
+ mutate:async()=>{calls.mutate++;},rpc:async(name,data)=>{calls.rpc.push([name,data]);if(name==='auto_locacao_solicitar')return {id:'proposal-test',cliente:data.p_cliente,telefone:data.p_telefone,endereco:data.p_endereco,diarias:data.p_diarias,diaria:120,total:120*data.p_diarias,retirada:data.p_retirada,devolucao:'2026-12-15',status:'simulacao',pagamento:'pendente',loja_whatsapp:shop.whatsapp};if(name==='auto_vitrine')return shop;if(name==='auto_vendido')car.status=data.p_vendido?'vendido':'disponivel';},};
  const modules=new Map();
  async function load(path){
   path=path.split('?')[0];if(modules.has(path))return modules.get(path);
@@ -102,3 +102,25 @@ assert.equal(m.value,'','Switching brand must clear previous model');
 assert(!m.children.some(n=>n.value?.startsWith('Golf ')));
 assert.throws(()=>selectors.values(),/Selecione/);
 console.log('PASS: shared plan header, active badge, monthly price, plans section, all brands, dependent models, search, clear previous brand and submit guards.');
+
+const rentalPanel=await harness('automotivo/painel.js','?loja=teste',{plan:'profissional',car:{aluguel_ativo:true,diaria:120}});
+assert(rentalPanel.app.textContent.includes('Texto-padrão da locação'));
+assert(rentalPanel.app.textContent.includes('Propostas de locação'));
+assert(rentalPanel.app.textContent.includes('Integração em preparação'));
+const rentalPage=await harness('automotivo/publico.js','?loja=teste&veiculo=vehicle-1',{plan:'profissional',car:{aluguel_ativo:true,diaria:120}});
+assert(rentalPage.find('cep'),'Rental client form must contain CEP');
+rentalPage.find('cep').value='19900000';rentalPage.find('cep').listeners.input();
+await new Promise(resolve=>setTimeout(resolve,350));
+assert.equal(rentalPage.find('rua').value,'Rua Teste');
+assert.equal(rentalPage.find('cidade').value,'Ourinhos');
+assert.equal(rentalPage.find('numero').value,'');
+rentalPage.find('numero').value='123';
+const rentalForm=rentalPage.nodes().find(n=>n.tag==='form'&&walk(n).some(x=>x.name==='cliente'));
+await rentalForm.submit({cliente:'Cliente Teste',telefone:'5514999999999',retirada:'2026-12-12',diarias:'3'});
+const sent=rentalPage.calls.rpc.find(([name])=>name==='auto_locacao_solicitar')[1];
+assert(sent.p_endereco.includes('Rua Teste, 123'));
+assert.equal(sent.p_diarias,3);
+assert(rentalPage.app.textContent.includes('Simulação enviada à loja'));
+assert(rentalPage.app.textContent.includes('Baixar proposta em PDF'));
+assert.equal(rentalPage.modules.get('automotivo/locacao.js').namespace.rentalEstimate(120,3),360);
+console.log('PASS: rental purpose, professional plan forms, CEP autofill, manual number, address sent to proposal, estimate and PDF action.');

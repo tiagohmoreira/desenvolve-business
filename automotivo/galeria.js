@@ -1,5 +1,5 @@
 import { el, button } from '../core/ui.js';
-import { db } from './supabase.js';
+import { db } from './supabase.js?v=20261208-rental';
 export function placeholder(title = 'Veículo', href) {
  return el(href ? 'a' : 'div', {class:'foto-pendente', ...(href?{href}:{})},
   el('img',{src:new URL('./carro-pendente.svg',import.meta.url).href,alt:'Contorno de carro: '+title+' sem foto'}),

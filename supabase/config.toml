@@ -3,3 +3,6 @@ verify_jwt = true
 
 [functions.barber-historico-codigo]
 verify_jwt = true
+
+[functions.automotivo-instagram]
+verify_jwt = false

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import { createProposalPDF, proposalText } from '../automotivo/pdf-locacao.js';
+const require=createRequire(import.meta.url),library=require('../automotivo/vendor/pdf-lib.min.js');
+const proposal={id:'11111111-1111-4111-8111-111111111111',cliente:'João da Silva',telefone:'5514999999999',endereco:'Rua das Acácias, 123 · Centro · Ourinhos/SP · CEP 19900-000',retirada:'2026-12-12',devolucao:'2026-12-15',diarias:3,diaria:120,total:360,veiculo:{marca:'Volkswagen',modelo:'Fox',ano_fabricacao:2014,ano_modelo:2015,cor:'Prata'},loja_nome:'Loja de Teste',texto_padrao:'Condições informadas pela loja para {{nome}}. Endereço: {{endereco}}. Total estimado: {{total}}.\n'+('Conferir os detalhes da proposta com a loja.\n'.repeat(100)),texto_versao:2,status:'simulacao',pagamento:'pendente'};
+assert(proposalText(proposal).includes('João da Silva'));
+assert(!proposalText(proposal).includes('{{nome}}'));
+const bytes=await createProposalPDF(proposal,{library});
+assert.equal(new TextDecoder().decode(bytes.slice(0,5)),'%PDF-');
+const loaded=await library.PDFDocument.load(bytes);assert(loaded.getPageCount()>1);
+fs.writeFileSync('/tmp/locacao-simulacao-teste.pdf',bytes);
+const approved=await createProposalPDF({...proposal,status:'aprovada'},{library});
+fs.writeFileSync('/tmp/locacao-aprovada-teste.pdf',approved);
+await assert.rejects(()=>createProposalPDF({...proposal,texto_padrao:'Emoji não suportado 😀'},{library}),/símbolos/);
+console.log('PASS: actual valid multi-page PDF, Portuguese accents, template variables, approved proposal and explicit unsupported-character error.');
