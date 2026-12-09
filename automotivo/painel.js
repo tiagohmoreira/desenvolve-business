@@ -1,7 +1,8 @@
 import { db } from './supabase.js';
 import { access } from './acesso.js';
 import { app, button, currency, dateKey, digits, el, field, form, input, notify, run, section, select } from '../core/ui.js';
-import { currentPlan } from '../core/planos.js?v=20261206';
+import { planHeader, planCards } from '../core/planos.js?v=automotivo-20261208';
+import { vehicleSelectors } from './catalogo.js?v=20261208';
 import { equipment, fuels, imageTypes, transmissions, validatePhotos, vehicleData, carName } from './modelo.js';
 import { carousel, placeholder } from './galeria.js';
 let selectedCompany = new URLSearchParams(location.search).get('empresa');
@@ -11,6 +12,7 @@ const option = (name, options, value) => select(name,[['','Selecione'],...option
 const text = (label,name,value,attrs={}) => field(label,input(name,{value:value??'',...attrs}));
 
 function vehicleForm(company, row, render) {
+ const selectors=vehicleSelectors(row);
  const slots=[];
  const photos=el('div',{class:'foto-campos'});
  for(let index=0;index<4;index++){
@@ -31,7 +33,7 @@ function vehicleForm(company, row, render) {
  }
  const controls=[
   el('div',{class:'grid'},
-   text('Marca','marca',row?.marca,{required:true,maxlength:60}),text('Modelo','modelo',row?.modelo,{required:true,maxlength:80}),
+   ...selectors.fields,
    text('Versão','versao',row?.versao,{maxlength:100}),
    text('Ano de fabricação','ano_fabricacao',row?.ano_fabricacao,{type:'number',min:1900,max:2100,required:true}),
    text('Ano do modelo','ano_modelo',row?.ano_modelo,{type:'number',min:1900,max:2102,required:true}),
@@ -47,7 +49,7 @@ function vehicleForm(company, row, render) {
   field('Exibir na vitrine',input('publicado',{type:'checkbox',checked:row?.publicado??true})),
  ];
  return form(row?'Salvar veículo':'Cadastrar veículo',controls,async data=>{
-  const values=vehicleData(data);
+  const values=vehicleData({...data,...selectors.values()});
   const files=slots.filter(slot=>slot.file.files[0]).map(slot=>slot.file.files[0]);
   const kept=slots.filter(slot=>!slot.file.files[0]&&slot.existing&&!data['remover_'+slot.index]).length;
   validatePhotos(files,kept);
@@ -79,7 +81,7 @@ async function render(){
  ]);
  const owned=companies.filter(c=>profiles.some(p=>p.empresa_id===c.id));
  const company=owned.find(c=>c.id===selectedCompany)||owned[0];selectedCompany=company?.id;
- const root=el('div',{id:'automotivo-panel',class:'hero'});
+ const root=el('div',{id:'automotivo-panel',class:'hero painel-profissional'});
  const create=form('Cadastrar loja',[
   text('Nome da loja','nome','',{required:true,minlength:2,maxlength:150}),
   text('Endereço da vitrine','slug','',{required:true,minlength:3,maxlength:60,pattern:'[a-z0-9]+(-[a-z0-9]+)*',placeholder:'minha-loja'}),
@@ -96,11 +98,11 @@ async function render(){
   })()]);
   const subscription=subscriptions[0];
   const active=subscription?.ativa&&(!subscription.vence_em||subscription.vence_em>=dateKey(new Date()));
-  const plan=currentPlan(subscription?.plano);
+  const requests=await db.list('business_upgrade_solicitacoes',tenant);
   if(owned.length>1){const chooser=select('empresa',owned.map(c=>[c.id,c.nome]),company.id);chooser.addEventListener('change',()=>run(async()=>{selectedCompany=chooser.value;await render();}));root.append(field('Loja',chooser));}
-  root.append(el('div',{class:'painel-topo loja-resumo'},profile.logo?el('img',{class:'logo',src:photoURL(profile.logo),alt:'Logo de '+company.nome}):null,
-   el('div',{},el('h1',{},company.nome),el('p',{class:'status-estoque'},(active?'Vitrine ativa':'Vitrine inativa')+' · Plano '+(plan?.name||subscription?.plano)),
-    el('p',{},plan?currency(plan.price)+'/mês':'Consulte a administração'))));
+  root.append(planHeader(company,subscription,active,profile.logo?el('img',{class:'logo',src:photoURL(profile.logo),alt:'Logomarca de '+company.nome}):null));
+  const plansSection=section('Escolha seu plano',planCards(subscription,requests[0],db,company.id,'auto'));
+  plansSection.id='planos';plansSection.className='painel-planos';
   const publicLink=new URL('index.html',location.href);publicLink.searchParams.set('loja',profile.slug);
   root.append(section('Vitrine da loja',el('a',{class:'link-vitrine',href:publicLink.href,target:'_blank',rel:'noopener'},publicLink.href),
    button('Copiar link da vitrine',()=>run(async()=>{await navigator.clipboard.writeText(publicLink.href);notify('Link copiado.');}),'secundario'),
@@ -124,7 +126,7 @@ async function render(){
     await render();notify('Dados da loja salvos.');
    }catch(error){if(uploaded&&!saved)await db.removeMedia([uploaded]).catch(()=>{});throw error;}
   })));
-  root.append(section('Estoque',el('div',{class:'linha'},el('p',{},vehicles.filter(v=>v.status==='disponivel').length+' disponíveis'),el('p',{},vehicles.filter(v=>v.status==='vendido').length+' vendidos')),
+  root.append(plansSection,section('Estoque',el('div',{class:'linha'},el('p',{},vehicles.filter(v=>v.status==='disponivel').length+' disponíveis'),el('p',{},vehicles.filter(v=>v.status==='vendido').length+' vendidos')),
    el('details',{},el('summary',{},'Cadastrar veículo'),vehicleForm(company,null,render))));
   const grid=el('div',{class:'estoque-grid'});
   const filter=select('situacao',[['disponivel','Disponíveis'],['vendido','Vendidos'],['todos','Todos']],'disponivel');filter.required=false;
@@ -133,6 +135,12 @@ async function render(){
    grid.replaceChildren(...visible.map(row=>el('article',{class:'veiculo-card'},carousel(row.fotos,carName(row)),section(carName(row),
     el('p',{class:'veiculo-preco'},currency(row.preco)),el('p',{},row.ano_fabricacao+'/'+row.ano_modelo+' · '+new Intl.NumberFormat('pt-BR').format(row.km)+' km'),
     el('p',{class:'status-estoque'},row.status==='vendido'?'Vendido · fora da vitrine':row.publicado?'Disponível · anúncio habilitado':'Oculto da vitrine'),
+    row.status==='disponivel'&&row.publicado&&active?button('Compartilhar anúncio',()=>run(async()=>{
+     const link=new URL('index.html',location.href);link.searchParams.set('loja',profile.slug);link.searchParams.set('veiculo',row.id);
+     const title=carName(row),text=title+' · '+row.ano_fabricacao+'/'+row.ano_modelo+' · '+currency(row.preco);
+     if(navigator.share){try{await navigator.share({title,text,url:link.href});return;}catch(error){if(error.name==='AbortError')return;}}
+     await navigator.clipboard.writeText(link.href);notify('Link do anúncio copiado para compartilhar.');
+    }),'secundario'):null,
     button(row.status==='vendido'?'Reativar anúncio':'Marcar como vendido',event=>run(async()=>{
      const action=event.currentTarget;action.disabled=true;
      try{await db.rpc('auto_vendido',{p_empresa:company.id,p_veiculo:row.id,p_vendido:row.status!=='vendido'});await render();notify(row.status==='vendido'?'Veículo reativado.':'Vendido. O veículo saiu da vitrine e permanece no histórico.');}

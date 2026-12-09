@@ -99,3 +99,14 @@ Validação: `node --experimental-vm-modules tests/automotivo.mjs` e
 `supabase/tests/automotivo.sql` (dados temporários revertidos). A base SQL verifica
 isolamento por loja, limites, assinatura, vendido e reativação. O teste JS usa os
 módulos reais com DOM simulado; não substitui a revisão visual no navegador.
+
+O cadastro automotivo usa listas dependentes de marca e modelo, com busca dentro dos
+modelos da marca. A cópia local em `automotivo/catalogo/` contém a relação fornecida
+pela API pública documentada em https://deividfortuna.github.io/fipe/; a procedência,
+a data e as contagens ficam em `origem.json`. A manutenção pode atualizar os arquivos
+com `python scripts/atualizar-catalogo-auto.py` (consome consultas da API do fornecedor).
+A aplicação em produção lê os arquivos estáticos do próprio site, sem chave de API.
+O catálogo não consulta placas nem preenche quilometragem, preço ou equipamentos.
+Nomes antigos fora da base são preservados na edição como "cadastro atual".
+O cabeçalho e os cartões de planos reutilizam os mesmos componentes das clínicas e
+barbearias. Solicitações de upgrade passam pelas políticas de proprietário do Automotivo.

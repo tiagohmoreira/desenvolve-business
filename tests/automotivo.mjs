@@ -33,15 +33,16 @@ async function harness(path,search='?loja=teste'){
  const calls={upload:0,mutate:0,rpc:[]};let interval;
  const location={search,href:'https://test.invalid/automotivo/index.html'+search,pathname:'/automotivo/index.html'};
  const context=vm.createContext({URL,URLSearchParams,Intl,Date,console,location,navigator:{clipboard:{writeText:async()=>{}}},
+ fetch:async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(url,'utf8'))}),
  document:{hidden:false,addEventListener:()=>{}},setInterval:fn=>{interval=fn;},setTimeout,clearTimeout});
  const ui={app,el,button,field,form,input,section,select,notify:()=>{},run:async action=>{await action();return true;},digits:x=>String(x).replace(/\D/g,''),dateKey:()=> '2026-12-08',currency:x=>'R$ '+Number(x).toFixed(2),whatsapp:(phone,text,label)=>el('a',{href:'https://wa.me/'+phone+'?text='+encodeURIComponent(text)},label)};
  const db={media:path=>'https://img.invalid/'+path,session:{},upload:async()=>{calls.upload++;return 'uploaded';},removeMedia:async()=>{},
- list:async(table)=>({empresas:[{id:'company',nome:'Loja Teste'}],auto_perfis:[{empresa_id:'company',slug:'teste',whatsapp:shop.whatsapp,cidade:shop.cidade,logo:null}],auto_assinaturas:[{empresa_id:'company',plano:'essencial',ativa:true,vence_em:'2027-01-01'}],auto_veiculos:[car]})[table],
+ list:async(table)=>({empresas:[{id:'company',nome:'Loja Teste'}],auto_perfis:[{empresa_id:'company',slug:'teste',whatsapp:shop.whatsapp,cidade:shop.cidade,logo:null}],auto_assinaturas:[{empresa_id:'company',plano:'essencial',ativa:true,vence_em:'2027-01-01'}],auto_veiculos:[car],business_upgrade_solicitacoes:[]})[table],
  mutate:async()=>{calls.mutate++;},rpc:async(name,data)=>{calls.rpc.push([name,data]);if(name==='auto_vitrine')return shop;if(name==='auto_vendido')car.status=data.p_vendido?'vendido':'disponivel';},};
  const modules=new Map();
  async function load(path){
   path=path.split('?')[0];if(modules.has(path))return modules.get(path);
-  const exports=path==='core/ui.js'?ui:path==='automotivo/supabase.js'?{db}:path==='automotivo/acesso.js'?{access:(_title,render)=>render()}:path==='core/planos.js'?{currentPlan:()=>({name:'Essencial',price:29.9})}:null;
+  const exports=path==='core/ui.js'?ui:path==='automotivo/supabase.js'?{db}:path==='automotivo/acesso.js'?{access:(_title,render)=>render()}:null;
   const mod=exports?new vm.SyntheticModule(Object.keys(exports),function(){for(const [key,value] of Object.entries(exports))this.setExport(key,value);},{context,identifier:path}):
    new vm.SourceTextModule(fs.readFileSync(new URL('../'+path,import.meta.url),'utf8'),{context,identifier:path,initializeImportMeta(meta){meta.url=new URL('../'+path,import.meta.url).href;}});
   modules.set(path,mod);await mod.link((spec,parent)=>load(new URL(spec,'https://local/'+parent.identifier).pathname.slice(1)));return mod;
@@ -67,9 +68,37 @@ const situation=panel.find('situacao');situation.value='vendido';situation.liste
 assert(panel.app.textContent.includes('Vendido · fora da vitrine'));
 await panel.click('Reativar anúncio');assert.equal(panel.car.status,'disponivel');
 const create=panel.nodes().find(n=>n.tag==='form'&&walk(n).some(x=>x.name==='marca'));
+const brand=walk(create).find(n=>n.name==='marca');brand.value='Volkswagen';brand.listeners.change();
+await new Promise(resolve=>setImmediate(resolve));
+const model=walk(create).find(n=>n.name==='modelo');model.value=model.children.find(n=>n.value?.startsWith('Fox')).value;
 const photo=walk(create).find(n=>n.name==='foto_0');photo.files=[{size:2000001,type:'image/jpeg'}];
 const data={...row,completo:'on',publicado:'on',equip_ar_condicionado:'on'};
 await assert.rejects(()=>create.submit(data),/2 MB/);assert.equal(panel.calls.upload,0);assert.equal(panel.calls.mutate,0);
 photo.files=[];await create.submit(data);assert.equal(panel.calls.mutate,1);
 assert(vehicleData(data).equipamentos.includes('ar_condicionado'));
 console.log('PASS: real modules, 4-photo carousel navigation, placeholder, vehicle details, auto-refresh removal, sold history, reactivation, 2 MB before upload and no-photo creation.');
+
+assert(panel.nodes().some(n=>n.class==='painel-identidade'),'Automotivo must use the shared identity header');
+assert(panel.nodes().some(n=>n.class==='assinatura-status ativa'),'Active badge must use the shared component');
+assert(panel.nodes().some(n=>n.class==='assinatura-preco'),'Monthly price must use shared component');
+assert(panel.nodes().some(n=>n.id==='planos'),'Plans link must have a real target');
+const selectorModule=panel.modules.get('automotivo/catalogo.js').namespace;
+const selectors=selectorModule.vehicleSelectors(null);
+await new Promise(resolve=>setImmediate(resolve));
+const controls=selectors.fields.flatMap(walk);
+const b=controls.find(n=>n.name==='marca'),m=controls.find(n=>n.name==='modelo'),q=controls.find(n=>n.name==='busca_modelo');
+assert(b.children.length>100,'Full brand list must be loaded');
+assert(m.disabled,'Choose brand before model');
+b.value='Volkswagen';b.listeners.change();await new Promise(resolve=>setImmediate(resolve));
+assert(m.children.some(n=>n.value?.startsWith('Gol ')));
+assert(m.children.some(n=>n.value?.startsWith('Golf ')));
+m.value=m.children.find(n=>n.value?.startsWith('Golf ')).value;
+assert.equal(selectors.values().marca,'Volkswagen');
+q.value='golf';q.listeners.input();assert(m.children.slice(1).every(n=>n.value.toLowerCase().includes('golf')));
+b.value='Ford';b.listeners.change();
+assert.throws(()=>selectors.values(),/Aguarde/,'Saving while brand models load must be blocked');
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(m.value,'','Switching brand must clear previous model');
+assert(!m.children.some(n=>n.value?.startsWith('Golf ')));
+assert.throws(()=>selectors.values(),/Selecione/);
+console.log('PASS: shared plan header, active badge, monthly price, plans section, all brands, dependent models, search, clear previous brand and submit guards.');
