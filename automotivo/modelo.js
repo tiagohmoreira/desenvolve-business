@@ -1,3 +1,4 @@
+import { parseReais } from './dinheiro.js?v=precos-20261209';
 export const MAX_PHOTO_BYTES = 2000000;
 export const MAX_PHOTOS = 4;
 export const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
@@ -24,13 +25,14 @@ export function validatePhotos(files, retained = 0) {
 export function vehicleData(data) {
  const result = {};
  for (const name of ['marca','modelo','versao','cor','descricao']) result[name] = String(data[name] || '').trim();
- for (const name of ['ano_fabricacao','ano_modelo','km','preco']) result[name] = Number(data[name]);
+ for (const name of ['ano_fabricacao','ano_modelo','km']) result[name] = Number(data[name]);
  if (!result.marca || !result.modelo) throw new Error('Informe a marca e o modelo.');
  if (!Number.isInteger(result.ano_fabricacao) || result.ano_fabricacao<1900 || result.ano_fabricacao>2100 ||
   !Number.isInteger(result.ano_modelo) || result.ano_modelo<result.ano_fabricacao || result.ano_modelo>result.ano_fabricacao+2) throw new Error('Confira o ano de fabricação e o ano do modelo.');
  result.venda_ativa=data.venda_ativa===undefined?true:!!data.venda_ativa;
  result.aluguel_ativo=!!data.aluguel_ativo;
- result.diaria=result.aluguel_ativo?Number(data.diaria):null;
+ result.diaria=result.aluguel_ativo?parseReais(data.diaria):null;
+ result.preco=result.venda_ativa?parseReais(data.preco):null;
  if(!result.venda_ativa&&!result.aluguel_ativo)throw new Error('Escolha venda, locação ou as duas opções.');
  if(!result.venda_ativa)result.preco=null;
  if (!Number.isInteger(result.km) || result.km<0 || result.km>9999999 || (result.venda_ativa&&(!Number.isFinite(result.preco) || result.preco<=0 || result.preco>999999999))) throw new Error('Confira a quilometragem e o preço.');

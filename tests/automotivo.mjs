@@ -17,6 +17,8 @@ class Node {
  querySelector(selector){return walk(this).find(x=>selector.startsWith('#')?x.id===selector.slice(1):x.tag===selector);}
  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);}
  replaceWith(node){if(this.parent){const p=this.parent,index=p.children.indexOf(this);p.children[index]=node;node.parent=p;}}
+ setCustomValidity(value){this.validationMessage=value;}
+ setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}
  scrollTo({left}){this.scrollLeft=left;this.listeners.scroll?.();}
 }
 const walk=node=>node instanceof Node?[node,...node.children.flatMap(walk)]:[];
@@ -38,7 +40,7 @@ async function harness(path,search='?loja=teste',settings={}){
  const ui={app,el,button,field,form,input,section,select,notify:()=>{},run:async action=>{await action();return true;},digits:x=>String(x).replace(/\D/g,''),dateKey:()=> '2026-12-08',currency:x=>'R$ '+Number(x).toFixed(2),whatsapp:(phone,text,label)=>el('a',{href:'https://wa.me/'+phone+'?text='+encodeURIComponent(text)},label)};
  const db={instagram:async()=>({configurado:false,conectado:false}),media:path=>'https://img.invalid/'+path,session:{},upload:async()=>{calls.upload++;return 'uploaded';},removeMedia:async()=>{},
  list:async(table)=>({empresas:[{id:'company',nome:'Loja Teste'}],auto_perfis:[{empresa_id:'company',slug:'teste',whatsapp:shop.whatsapp,cidade:shop.cidade,logo:null}],auto_assinaturas:[{empresa_id:'company',plano:settings.plan||'essencial',ativa:true,vence_em:'2027-01-01'}],auto_veiculos:[car],business_upgrade_solicitacoes:[],auto_locacao_propostas:[]})[table],
- mutate:async()=>{calls.mutate++;},rpc:async(name,data)=>{calls.rpc.push([name,data]);if(name==='auto_locacao_solicitar')return {id:'proposal-test',cliente:data.p_cliente,telefone:data.p_telefone,endereco:data.p_endereco,diarias:data.p_diarias,diaria:120,total:120*data.p_diarias,retirada:data.p_retirada,devolucao:'2026-12-15',status:'simulacao',pagamento:'pendente',loja_whatsapp:shop.whatsapp};if(name==='auto_vitrine')return shop;if(name==='auto_vendido')car.status=data.p_vendido?'vendido':'disponivel';},};
+ mutate:async(table,method,query,body)=>{calls.mutate++;calls.saved={table,body};},rpc:async(name,data)=>{calls.rpc.push([name,data]);if(name==='auto_locacao_solicitar')return {id:'proposal-test',cliente:data.p_cliente,telefone:data.p_telefone,endereco:data.p_endereco,diarias:data.p_diarias,diaria:120,total:120*data.p_diarias,retirada:data.p_retirada,devolucao:'2026-12-15',status:'simulacao',pagamento:'pendente',loja_whatsapp:shop.whatsapp};if(name==='auto_vitrine')return shop;if(name==='auto_vendido')car.status=data.p_vendido?'vendido':'disponivel';},};
  const modules=new Map();
  async function load(path){
   path=path.split('?')[0];if(modules.has(path))return modules.get(path);
@@ -70,7 +72,8 @@ await panel.click('Reativar anúncio');assert.equal(panel.car.status,'disponivel
 const create=panel.nodes().find(n=>n.tag==='form'&&walk(n).some(x=>x.name==='marca'));
 const brand=walk(create).find(n=>n.name==='marca');brand.value='Volkswagen';brand.listeners.change();
 await new Promise(resolve=>setImmediate(resolve));
-const model=walk(create).find(n=>n.name==='modelo');model.value=model.children.find(n=>n.value?.startsWith('Fox')).value;
+const model=walk(create).find(n=>n.name==='modelo');model.value='Fox';model.listeners.change();
+const variant=walk(create).find(n=>n.name==='versao');variant.value=variant.children[1].value;
 const photo=walk(create).find(n=>n.name==='foto_0');photo.files=[{size:2000001,type:'image/jpeg'}];
 const data={...row,completo:'on',publicado:'on',equip_ar_condicionado:'on'};
 await assert.rejects(()=>create.submit(data),/2 MB/);assert.equal(panel.calls.upload,0);assert.equal(panel.calls.mutate,0);
@@ -90,16 +93,16 @@ const b=controls.find(n=>n.name==='marca'),m=controls.find(n=>n.name==='modelo')
 assert(b.children.length>100,'Full brand list must be loaded');
 assert(m.disabled,'Choose brand before model');
 b.value='Volkswagen';b.listeners.change();await new Promise(resolve=>setImmediate(resolve));
-assert(m.children.some(n=>n.value?.startsWith('Gol ')));
-assert(m.children.some(n=>n.value?.startsWith('Golf ')));
-m.value=m.children.find(n=>n.value?.startsWith('Golf ')).value;
+assert(m.children.some(n=>n.value==='Gol'));
+assert(m.children.some(n=>n.value==='Golf'));
+m.value='Golf';m.listeners.change();const v=controls.find(n=>n.name==='versao');v.value=v.children[1].value;
 assert.equal(selectors.values().marca,'Volkswagen');
 q.value='golf';q.listeners.input();assert(m.children.slice(1).every(n=>n.value.toLowerCase().includes('golf')));
 b.value='Ford';b.listeners.change();
 assert.throws(()=>selectors.values(),/Aguarde/,'Saving while brand models load must be blocked');
 await new Promise(resolve=>setImmediate(resolve));
 assert.equal(m.value,'','Switching brand must clear previous model');
-assert(!m.children.some(n=>n.value?.startsWith('Golf ')));
+assert(!m.children.some(n=>n.value==='Golf'));
 assert.throws(()=>selectors.values(),/Selecione/);
 console.log('PASS: shared plan header, active badge, monthly price, plans section, all brands, dependent models, search, clear previous brand and submit guards.');
 
@@ -124,3 +127,38 @@ assert(rentalPage.app.textContent.includes('Simulação enviada à loja'));
 assert(rentalPage.app.textContent.includes('Baixar proposta em PDF'));
 assert.equal(rentalPage.modules.get('automotivo/locacao.js').namespace.rentalEstimate(120,3),360);
 console.log('PASS: rental purpose, professional plan forms, CEP autofill, manual number, address sent to proposal, estimate and PDF action.');
+
+// Whole-reais entry must survive the actual form submit path and database payload.
+const amountForm=rentalPanel.nodes().find(n=>n.tag==='form'&&walk(n).some(x=>x.name==='marca'));
+const amountNodes=walk(amountForm),priceInput=amountNodes.find(n=>n.name==='preco'),dailyInput=amountNodes.find(n=>n.name==='diaria');
+priceInput.value='100000';priceInput.listeners.input();assert.equal(priceInput.value,'100.000');
+priceInput.listeners.blur();assert.equal(priceInput.value,'100.000,00');priceInput.listeners.focus();assert.equal(priceInput.value,'100.000');
+dailyInput.value='600';dailyInput.listeners.input();assert.equal(dailyInput.value,'600');
+let blocked=false;priceInput.listeners.beforeinput({inputType:'insertText',data:'.',preventDefault(){blocked=true;}});assert(blocked);
+priceInput.listeners.paste({clipboardData:{getData:()=> 'R$ 100.000,00'},preventDefault(){}});assert.equal(priceInput.value,'100.000');
+const amountBrand=amountNodes.find(n=>n.name==='marca'),amountModel=amountNodes.find(n=>n.name==='modelo'),amountVersion=amountNodes.find(n=>n.name==='versao');
+amountBrand.value='Volkswagen';amountBrand.listeners.change();await new Promise(resolve=>setImmediate(resolve));
+amountModel.value='AMAROK';amountModel.listeners.change();
+amountVersion.value=amountVersion.children.find(n=>n.value?.includes('Trendline CD 2.0 TDI 4X4 Dies Aut')).value;
+amountNodes.find(n=>n.name==='aluguel_ativo').checked=true;
+await amountForm.submit({...data,preco:priceInput.value,diaria:dailyInput.value});
+assert.equal(rentalPanel.calls.saved.body.preco,100000);assert.equal(rentalPanel.calls.saved.body.diaria,600);
+assert.equal(rentalPanel.calls.saved.body.modelo,'AMAROK');assert.equal(rentalPanel.calls.saved.body.versao,'Trendline CD 2.0 TDI 4X4 Dies Aut');
+assert(rentalPanel.nodes().some(n=>n.class==='selo-locacao'&&n.tag==='span'),'Rental badge must not be an interactive button');
+const priceBlocks=rentalPanel.nodes().filter(n=>n.class==='precos-veiculo');assert(priceBlocks.some(n=>walk(n).some(x=>x.class?.split(' ').includes('preco-venda'))&&walk(n).some(x=>x.class==='valor-diaria')));
+console.log('PASS: whole-reais typing, grouping, focus/blur, punctuation guard, BRL paste, real sale/daily save payload, static rental badge and separate visual prices.');
+
+// Editing previous free-text/full-model records must not discard their version.
+const legacySelectors=selectorModule.vehicleSelectors({marca:'Volkswagen',modelo:'AMAROK Trendline CD 2.0 TDI 4X4 Dies Aut',versao:''});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(legacySelectors.values().modelo,'AMAROK');assert.equal(legacySelectors.values().versao,'Trendline CD 2.0 TDI 4X4 Dies Aut');
+const unknownSelectors=selectorModule.vehicleSelectors({marca:'VW',modelo:'Fox',versao:'Especial da loja'});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(unknownSelectors.values().modelo,'Fox');assert.equal(unknownSelectors.values().versao,'Especial da loja');
+const independent=selectorModule.vehicleSelectors(null);await new Promise(resolve=>setImmediate(resolve));
+const allControls=independent.fields.flatMap(walk),br=allControls.find(n=>n.name==='marca'),mo=allControls.find(n=>n.name==='modelo'),ve=allControls.find(n=>n.name==='versao');
+br.value='Volkswagen';br.listeners.change();await new Promise(resolve=>setImmediate(resolve));
+mo.value='AMAROK';mo.listeners.change();ve.value=ve.children[1].value;assert(independent.values().versao);
+mo.value='Golf';mo.listeners.change();assert.equal(ve.value,'');assert.throws(()=>independent.values(),/versão/);
+assert(ve.children.slice(1).every(n=>n.value.startsWith('Golf ')));
+console.log('PASS: previous full-model edits, unknown legacy versions preserved, changing model clears the old version and only offers matching variants.');

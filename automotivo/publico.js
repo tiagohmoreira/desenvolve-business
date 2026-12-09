@@ -1,6 +1,7 @@
+import { priceBlock } from './precos.js?v=precos-20261209';
 import { db } from './supabase.js?v=20261208-rental';
 import { app, button, currency, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
-import { equipment, fuels, transmissions, carName, carPrice, saleActive, rentalActive } from './modelo.js?v=20261208-rental';
+import { equipment, fuels, transmissions, carName, carPrice, saleActive, rentalActive } from './modelo.js?v=precos-20261209';
 import { carousel } from './galeria.js?v=20261208-rental';
 import { rentalRequest, proposalView } from './locacao.js?v=20261208-rental';
 const params=new URLSearchParams(location.search),slug=params.get('loja'),vehicleId=params.get('veiculo'),proposalCode=params.get('proposta');
@@ -20,7 +21,7 @@ function draw(shop){
   if(!car){app.append(section('Veículo indisponível',el('p',{},'Este anúncio saiu da vitrine. Consulte os outros veículos da loja.'),back));return;}
   document.title=carName(car)+' | '+shop.nome;
   const data=[['Ano',car.ano_fabricacao+'/'+car.ano_modelo],['Quilometragem',km(car.km)],['Câmbio',label(transmissions,car.cambio)],['Combustível',label(fuels,car.combustivel)],['Cor',car.cor||'Não informada'],['Completo',car.completo?'Sim, conforme informado pela loja':'Não informado como completo']];
-  app.append(el('div',{class:'detalhe-carro'},back,section(carName(car),carousel(car.fotos,carName(car)),el('p',{class:'veiculo-preco'},carPrice(car,currency)),
+  app.append(el('div',{class:'detalhe-carro'},back,section(carName(car),carousel(car.fotos,carName(car)),priceBlock(car),
    el('dl',{class:'dados-veiculo'},data.map(([name,value])=>el('div',{},el('dt',{},name),el('dd',{},value))))),
    section('Equipamentos',car.equipamentos.length?el('ul',{class:'chips'},equipment.filter(([key])=>car.equipamentos.includes(key)).map(([,name])=>el('li',{},name))):el('p',{},'Nenhum equipamento informado pela loja.')),
    car.descricao?section('Sobre este veículo',el('p',{class:'sem-quebra'},car.descricao)):null,
@@ -38,7 +39,7 @@ function draw(shop){
   count.textContent=rows.length+(rows.length===1?' veículo disponível':' veículos disponíveis');
   cards.replaceChildren(...rows.map(car=>el('article',{class:'veiculo-card'},carousel(car.fotos,carName(car),linkFor(car.id)),section(carName(car),
    el('p',{},car.ano_fabricacao+'/'+car.ano_modelo+' · '+km(car.km)),el('p',{},label(transmissions,car.cambio)+' · '+label(fuels,car.combustivel)),
-   el('p',{class:'veiculo-preco'},carPrice(car,currency)),el('div',{class:'acoes-veiculo'},el('a',{href:linkFor(car.id)},'Ver detalhes'),contact(shop,car))))));
+   priceBlock(car),el('div',{class:'acoes-veiculo'},el('a',{href:linkFor(car.id)},'Ver detalhes'),contact(shop,car))))));
   if(!rows.length)cards.append(el('p',{},shop.veiculos.length?'Nenhum veículo corresponde à busca.':'A loja está preparando o estoque. Volte em breve.'));
  }
  query.addEventListener('input',()=>{search=query.value;filter();});order.addEventListener('change',()=>{sort=order.value;filter();});

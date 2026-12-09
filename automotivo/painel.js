@@ -1,9 +1,10 @@
+import { reaisInput, priceBlock } from './precos.js?v=precos-20261209';
 import { db } from './supabase.js?v=20261208-rental';
 import { access } from './acesso.js?v=20261208-rental';
 import { app, button, currency, dateKey, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
 import { planHeader, planCards } from '../core/planos.js?v=locacao-20261208';
-import { vehicleSelectors } from './catalogo.js?v=20261208-rental';
-import { equipment, fuels, imageTypes, transmissions, validatePhotos, vehicleData, carName, carPrice } from './modelo.js?v=20261208-rental';
+import { vehicleSelectors } from './catalogo.js?v=versoes-20261209';
+import { equipment, fuels, imageTypes, transmissions, validatePhotos, vehicleData, carName, carPrice } from './modelo.js?v=precos-20261209';
 import { carousel, placeholder } from './galeria.js?v=20261208-rental';
 import { downloadProposalPDF } from './pdf-locacao.js?v=20261208-rental';
 import { instagramPanel } from './instagram.js?v=20261208-rental';
@@ -17,8 +18,8 @@ function vehicleForm(company, row, render, rentalEnabled=false) {
  const selectors=vehicleSelectors(row);
  const sale=input('venda_ativa',{type:'checkbox',checked:row?.venda_ativa??true});
  const rental=input('aluguel_ativo',{type:'checkbox',checked:rentalEnabled&&Boolean(row?.aluguel_ativo),disabled:!rentalEnabled});
- const price=input('preco',{value:row?.preco??'',type:'number',min:'.01',max:999999999,step:'.01'});
- const daily=input('diaria',{value:row?.diaria??'',type:'number',min:'.01',max:999999,step:'.01'});
+ const priceField=reaisInput('preco',row?.preco,999999999), price=priceField.control;
+ const dailyField=reaisInput('diaria',row?.diaria,999999), daily=dailyField.control;
  function updatePurpose(){price.required=sale.checked;price.disabled=!sale.checked;daily.required=rental.checked;daily.disabled=!rental.checked;}
  sale.addEventListener('change',updatePurpose);rental.addEventListener('change',updatePurpose);updatePurpose();
  const slots=[];
@@ -42,11 +43,10 @@ function vehicleForm(company, row, render, rentalEnabled=false) {
  const controls=[
   el('div',{class:'grid'},
    ...selectors.fields,
-   text('Versão','versao',row?.versao,{maxlength:100}),
    text('Ano de fabricação','ano_fabricacao',row?.ano_fabricacao,{type:'number',min:1900,max:2100,required:true}),
    text('Ano do modelo','ano_modelo',row?.ano_modelo,{type:'number',min:1900,max:2102,required:true}),
    text('Quilometragem','km',row?.km,{type:'number',min:0,max:9999999,step:1,required:true}),
-   field('À venda',sale),field('Preço de venda em reais',price),field('Disponível para locação',rental),field('Valor da diária em reais',daily),
+   field('À venda',sale),priceField.field('Preço de venda em reais'),field('Disponível para locação',rental),dailyField.field('Valor da diária em reais'),
    field('Câmbio',option('cambio',transmissions,row?.cambio)),field('Combustível',option('combustivel',fuels,row?.combustivel)),
    text('Cor','cor',row?.cor,{maxlength:40})),
   field('Veículo completo',input('completo',{type:'checkbox',checked:row?.completo})),
@@ -165,7 +165,7 @@ async function render(){
   const draw=()=>{
    const visible=vehicles.filter(v=>filter.value==='todos'||v.status===filter.value);
    grid.replaceChildren(...visible.map(row=>el('article',{class:'veiculo-card'},carousel(row.fotos,carName(row)),section(carName(row),
-    el('p',{class:'veiculo-preco'},carPrice(row,currency)),el('p',{},row.ano_fabricacao+'/'+row.ano_modelo+' · '+new Intl.NumberFormat('pt-BR').format(row.km)+' km'),
+    priceBlock(row),el('p',{},row.ano_fabricacao+'/'+row.ano_modelo+' · '+new Intl.NumberFormat('pt-BR').format(row.km)+' km'),
     el('p',{class:'status-estoque'},row.status==='vendido'?'Vendido · fora da vitrine':row.publicado?'Disponível · anúncio habilitado':'Oculto da vitrine'),
     row.status==='disponivel'&&row.publicado&&active?button('Compartilhar anúncio',()=>run(async()=>{
      const link=new URL('index.html',location.href);link.searchParams.set('loja',profile.slug);link.searchParams.set('veiculo',row.id);
