@@ -1,6 +1,6 @@
 import { priceBlock } from './precos.js?v=precos-20261209';
 import { db } from './supabase.js?v=20261208-rental';
-import { app, button, currency, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
+import { app, button, currency, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
 import { equipment, fuels, transmissions, carName, carPrice, saleActive, rentalActive } from './modelo.js?v=precos-20261209';
 import { carousel } from './galeria.js?v=20261208-rental';
 import { rentalRequest, proposalView } from './locacao.js?v=20261208-rental';
@@ -10,6 +10,20 @@ const km=value=>new Intl.NumberFormat('pt-BR').format(value)+' km';
 const label=(options,key)=>options.find(([value])=>value===key)?.[1]||key;
 const linkFor=id=>'?'+new URLSearchParams({loja:slug,...(id?{veiculo:id}:{})});
 function contact(shop,car){return whatsapp(shop.whatsapp,'Olá! Tenho interesse '+(saleActive(car)?'na compra':'na locação')+' do '+carName(car)+' '+car.ano_modelo+', anunciado por '+carPrice(car,currency)+'. '+new URL(location.href).origin+location.pathname+linkFor(car.id),'Tenho interesse · WhatsApp');}
+function interestForm(shop, car) {
+ const node=el('details',{},el('summary',{},'Pedir contato da loja'));
+ const result=el('p',{role:'status'});
+ node.append(form('Enviar interesse',[
+  field('Seu nome',input('cliente',{required:true,minlength:2,maxlength:100})),
+  field('WhatsApp com DDI e DDD',input('telefone',{type:'tel',required:true})),
+  field('Interesse',select('finalidade',[...(saleActive(car)?[['compra','Compra']]:[]),...(rentalActive(car)?[['locacao','Locação']]:[])])),
+  field('Autorizo a loja a entrar em contato sobre este veículo',input('aceito',{type:'checkbox',required:true})),
+ ],async values=>{
+  await db.rpc('business_auto_interesse',{p_slug:slug,p_veiculo:car.id,p_cliente:values.cliente,p_telefone:digits(values.telefone),p_finalidade:values.finalidade,p_aceito:!!values.aceito},false);
+  result.textContent='Interesse registrado. A loja poderá entrar em contato pelo WhatsApp.';
+ }),result);
+ return node;
+}
 function draw(shop){
  document.title=shop.nome+' | Veículos';
  const heading=el('div',{class:'vitrine-cabecalho loja-resumo'},shop.logo?el('img',{class:'logo',src:db.media(shop.logo),alt:'Logo de '+shop.nome}):null,
@@ -26,7 +40,7 @@ function draw(shop){
    section('Equipamentos',car.equipamentos.length?el('ul',{class:'chips'},equipment.filter(([key])=>car.equipamentos.includes(key)).map(([,name])=>el('li',{},name))):el('p',{},'Nenhum equipamento informado pela loja.')),
    car.descricao?section('Sobre este veículo',el('p',{class:'sem-quebra'},car.descricao)):null,
    rentalActive(car)?section('Locação deste veículo',rentalRequest(shop,car,carName(car))):null,
-   section('Gostou deste veículo?',contact(shop,car)||el('p',{},'A loja ainda não cadastrou o WhatsApp.'))));
+   section('Gostou deste veículo?',contact(shop,car)||el('p',{},'A loja ainda não cadastrou o WhatsApp.'),shop.recebe_interesse ? interestForm(shop,car) : null)));
   return;
  }
  const query=input('busca',{type:'search',placeholder:'Busque marca, modelo ou versão',value:search});

@@ -8,13 +8,13 @@ export const plans = [
   },
   {
     id: 'profissional', name: 'Profissional', price: 59.90,
-    description: 'Tudo do Essencial, mais relatórios e sugestões de IA.',
-    detail: 'Relatórios e IA em desenvolvimento.', developing: true,
+    description: 'Tudo do Essencial, mais clientes, gestão e resultados.',
+    detail: 'Recursos de gestão e relacionamento conforme o segmento.',
   },
   {
     id: 'premium', name: 'Premium', price: 99.90,
-    description: 'Tudo do Profissional, mais assistente no WhatsApp.',
-    detail: 'Assistente em desenvolvimento. Franquia de uso a definir.', developing: true,
+    description: 'Tudo do Profissional, mais comparativos avançados.',
+    detail: 'Automações aguardam integração oficial. Franquia e custos a definir.',
   },
 ];
 
@@ -59,7 +59,7 @@ export function planCards(subscription, requested, db, companyId, segment = 'app
     const canUpgrade = !selected && plan.id !== 'essencial' &&
       (!current || plans.indexOf(plan) > plans.indexOf(current));
     let action;
-    if (selected) action = el('span', { class: 'plano-atual' }, '✓ Seu plano atual');
+    if (selected) action = el('span', { class: 'plano-atual' }, 'Seu plano contratado · consulte a situação da assinatura');
     else if (requested?.plano === plan.id) action = el('span', { class: 'plano-atual' }, 'Solicitação enviada');
     else if (canUpgrade) action = button('Solicitar upgrade', event => run(async () => {
       const node = event.currentTarget;
@@ -69,26 +69,40 @@ export function planCards(subscription, requested, db, companyId, segment = 'app
         requested = { plano: plan.id };
         const next = planCards(subscription, requested, db, companyId, segment);
         cards.replaceWith(next);
-        notify('Interesse no upgrade registrado. A administração acompanhará a solicitação.');
+        notify('Upgrade solicitado. A administração precisa ativar o novo plano para liberar os benefícios. Esta solicitação não realiza cobrança.');
       } finally {
         node.disabled = false;
       }
     }), 'secundario');
-    const description = segment === 'food' ? {
-      essencial: 'Cardápio online, pedidos, Pix, entrega e acompanhamento por status.',
-      profissional: 'Tudo do Essencial, mais previsão de preparo e controle de caixa.',
-      premium: 'Tudo do Profissional, mais rastreamento do entregador.',
-    }[plan.id] : segment === 'auto' ? {essencial:'Vitrine de veículos, quatro fotos por carro, equipamentos e histórico de vendidos.',profissional:'Tudo do Essencial, mais locação com simulação, propostas e PDF. Publicação no Instagram em preparação.',premium:plan.description}[plan.id] : plan.description;
-    const detail = segment === 'food' ? {
-      essencial: 'O estabelecimento confirma os recebimentos e atualiza os pedidos pelo painel.',
-      profissional: 'Liberação pela administração. Inclui fila, recebimentos, despesas, devoluções e conferência.',
-      premium: 'Rastreamento em desenvolvimento. Requer localização compartilhada pelo entregador.',
-    }[plan.id] : segment === 'auto' ? {essencial:'Cadastro por marca e modelo, catálogo individual e contato por WhatsApp.',profissional:'Publicação direta em preparação. Depende de conta profissional conectada e aprovação da integração pela Meta.',premium:plan.detail}[plan.id] : plan.detail;
+    const catalog = planFeatures(segment);
+    const description = catalog[plan.id].summary;
+    const detail = catalog[plan.id].detail;
     cards.append(el('article', { class: 'plano-card' + (selected ? ' atual' : '') },
-      (plan.developing && !(segment === 'food' && plan.id === 'profissional')) ? el('span', { class: 'plano-desenvolvimento' }, 'Em desenvolvimento') : null,
+      plan.id === 'premium' ? el('span', { class: 'plano-desenvolvimento' }, 'Automações aguardam integração') : null,
       el('h3', {}, plan.name),
       el('p', { class: 'plano-preco' }, el('strong', {}, currency(plan.price)), el('span', {}, '/mês')),
-      el('p', {}, description), el('small', {}, detail), action));
+      el('p', {}, description), el('small', {}, detail), el('ul', {}, catalog[plan.id].features.map(text => el('li', {}, text))), action));
   }
   return cards;
+}
+
+export function planFeatures(segment = 'appointments') {
+  const food = segment === 'food', auto = segment === 'auto';
+  return {
+    essencial: {
+      summary: food ? 'Cardápio e pedidos online para o dia a dia.' : auto ? 'Sua vitrine de veículos na internet.' : 'Agenda online para operar seu negócio.',
+      detail: 'Disponível com assinatura ou teste ativo.',
+      features: food ? ['Uma foto opcional de até 2 MB por produto', 'Adicionais, repetir pedido, Pix e status de entrega'] : auto ? ['Até quatro fotos por carro, equipamentos e histórico de vendidos', 'Contato por WhatsApp'] : ['Agenda, Pix e pagamento no estabelecimento', 'Reagendamento e confirmação de presença pelo cliente', 'Histórico com verificação do cliente'],
+    },
+    profissional: {
+      summary: 'Tudo do Essencial, mais gestão e relacionamento com clientes.',
+      detail: 'Benefícios liberados após ativação do plano. Contatos pelo WhatsApp são preparados para envio manual.',
+      features: food ? ['Fidelidade configurável e resgates registrados', 'Clientes sem retorno e relatórios', 'Caixa e previsão de preparo'] : auto ? ['Acompanhamento de interessados e próximos contatos', 'Locação, propostas e PDF', 'Registros financeiros e resultados'] : ['Lista de espera por serviço, profissional e dia', 'Lembretes manuais e convites de retorno autorizados', 'Indicadores de atendimentos e despesas'],
+    },
+    premium: {
+      summary: 'Tudo do Profissional, mais comparativos avançados.',
+      detail: 'Envio automático pelo WhatsApp: aguardando integração oficial; franquia e custos serão definidos antes da contratação desse recurso.',
+      features: food ? ['Comparação de pedidos concluídos entre períodos', 'Rastreamento iniciado pelo entregador, com a página aberta', 'Automações: aguardando integração'] : auto ? ['Comparação de períodos e totais do funil de interessados', 'Automações: aguardando integração'] : ['Comparação de atendimentos concluídos entre períodos', 'Lembretes e confirmações automáticos: aguardando integração'],
+    },
+  };
 }

@@ -1,8 +1,10 @@
+import { deliveryShare } from './rastreio.js?v=20261212-beneficios';
+import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { outlineSource, validateItemPhoto } from './fotos.js?v=20261212-fotos';
 import { db } from './supabase.js';
 import { access } from './acesso.js';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
-import { planHeader, planCards } from '../core/planos.js?v=20261207-gestao';
+import { planHeader, planCards } from '../core/planos.js?v=20261212-beneficios';
 
 import { managementPanel } from './gestao.js?v=20261207-gestao';
 import { forecastText } from './previsao.js?v=20261207-gestao';
@@ -114,6 +116,11 @@ async function companyPanel(container, company, version) {
   filter.required = false;
   const overview = el('div', { class: 'food-resumo' });
   const orderList = el('div');
+  const deliveryControls = new Map();
+  const deliveryControl = id => {
+    if (!deliveryControls.has(id)) deliveryControls.set(id, deliveryShare(db, company.id, id));
+    return deliveryControls.get(id);
+  };
   let request = 0;
   async function refreshOrders() {
     const current = ++request;
@@ -165,6 +172,7 @@ async function companyPanel(container, company, version) {
       return el('article', { class: 'item' },
         el('h3', {}, row.id.slice(0, 8) + ' · ' + row.cliente),
         el('p', {}, dateTime(row.criado_em) + ' · ' + statusLabels[row.status]),
+        row.status === 'saiu_entrega' && active && subscription.plano === 'premium' ? deliveryControl(row.id) : null,
         forecast ? el('p', { class: 'food-status' }, 'Fila ' + forecast.posicao + ' · ' + forecastText(forecast)) : null,
         el('p', {}, row.modalidade === 'entrega' ? 'Entrega · ' + row.endereco : 'Retirada no estabelecimento'),
         ...row.itens.map(item => el('p', {}, item.quantidade + ' × ' + item.nome + (item.tamanho ? ' · ' + item.tamanho : '') +
@@ -331,6 +339,7 @@ async function companyPanel(container, company, version) {
     }));
   settings.id = 'identidade';
   container.append(el('div', { class: 'grid' }, catalog, mode ? extrasPanel : null), settings);
+  container.append(await growthPanel(db, company, 'alimentacao', publicLink.href));
   await refreshOrders();
   if (version === screenVersion) timer = setInterval(() => { if (db.session && !document.hidden) run(async () => { await refreshOrders(); if (management && version === screenVersion) await management.refresh(); }); }, 10000);
 }

@@ -1,9 +1,10 @@
+import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { db } from '../core/supabase.js?v=melhorias-20261206';
 import {
   app, button, currency, dateKey, dateTime, digits, el, field, form,
   input, notify, run, section, select, whatsapp,
 } from '../core/ui.js';
-import { planHeader, planCards } from '../core/planos.js?v=20261206';
+import { planHeader, planCards } from '../core/planos.js?v=20261212-beneficios';
 import { access } from './acesso.js';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map((name, index) => [String(index), name]);
@@ -322,6 +323,7 @@ async function companyPanel(container, company) {
     el('p', {}, 'Envio automático de confirmações: aguardando conexão com a plataforma oficial do WhatsApp Business. Salvar o número habilita o botão de contato da barbearia. O disparo automático depende dessa conexão.'),
     el('button', {type:'button', disabled:true}, 'Conectar WhatsApp Business'),
     el('button', {type:'button', disabled:true}, 'Enviar mensagem de teste')));
+  container.append(await growthPanel(db, company, 'barbearia', publicLink.href));
   await refreshAgenda();
 }
 

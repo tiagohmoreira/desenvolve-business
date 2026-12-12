@@ -88,3 +88,10 @@ body:has(.painel-profissional) > header span { display: none; }
   .painel-profissional .agenda-controles { grid-template-columns: minmax(0, 1fr); }
   .agenda-controles > button { width: 100%; }
 }
+
+.business-indicadores {display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.75rem;}
+.business-indicadores strong {display:block;font-size:1.5rem;}
+.business-crescimento {margin-block:1.5rem;}
+.business-disponivel {color:var(--gold);font-weight:700;}
+.business-crescimento details {margin-block:.7rem;}
+.business-crescimento button,.business-crescimento a {margin:.35rem .5rem .35rem 0;}

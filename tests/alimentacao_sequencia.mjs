@@ -41,7 +41,7 @@ async function harness(items, options={}) {
   clearInterval:()=>{},setInterval:()=>{},
   fetch:options.fetch|| (async()=>({ok:true,json:async()=>({logradouro:'Rua Teste',bairro:'Centro',localidade:'Ourinhos',uf:'SP'})})),
  });
- const ui={app,button,el,field,form,input,section,select,currency:x=>'R$ '+Number(x).toFixed(2),dateTime:x=>x,digits:x=>String(x).replace(/\D/g,''),notify:()=>{},run:async action=>{await action();return true;},whatsapp:()=>null};
+ const ui={app,button,el,field,form,input,section,select,currency:x=>'R$ '+Number(x).toFixed(2),dateTime:x=>x,dateKey:x=>new Date(x).toISOString().slice(0,10),digits:x=>String(x).replace(/\D/g,''),notify:()=>{},run:async action=>{await action();return true;},whatsapp:()=>null};
  const db={media:()=>null,rpc:async()=>shop};
  const modules=new Map();
  async function load(path) {

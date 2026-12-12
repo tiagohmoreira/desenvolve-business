@@ -1,3 +1,6 @@
+import { repeatLines } from './recompra.js?v=20261212-beneficios';
+import { returnConsent } from '../core/cliente-retorno.js?v=20261212-beneficios';
+import { deliveryPosition } from './rastreio.js?v=20261212-beneficios';
 import { outlineSource } from './fotos.js?v=20261212-fotos';
 import { db } from './supabase.js';
 import { app, button, currency, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
@@ -13,6 +16,7 @@ const slug = new URLSearchParams(location.search).get('loja');
 const trackingCode = new URLSearchParams(location.hash.slice(1)).get('pedido');
 const cartKey = 'food-cart:' + slug;
 const pendingKey = 'food-pending:' + slug;
+const lastOrderKey = 'food-last-order:' + slug;
 const labels = {
   recebido: 'Pedido recebido', preparando: 'Em preparação',
   saiu_entrega: 'Saiu para entrega', pronto_retirada: 'Pronto para retirada',
@@ -40,8 +44,10 @@ function totalLines(order) {
 
 async function track(code) {
   clearInterval(timer);
+  const preferences = returnConsent(db, 'alimentacao', code);
   async function refresh() {
     const order = await db.rpc('food_acompanhar', { p_codigo: code }, false);
+    const position = order.status === 'saiu_entrega' ? await db.rpc('food_rastreio_ver', { p_codigo: code }, false).catch(() => null) : null;
     const stages = ['recebido', 'preparando', order.modalidade === 'entrega' ? 'saiu_entrega' : 'pronto_retirada', 'entregue'];
     const stage = stages.indexOf(order.status);
     app.replaceChildren(el('div', { class: 'hero painel-profissional food-publico' },
@@ -49,6 +55,9 @@ async function track(code) {
       section('Seu pedido',
         el('p', {}, 'Pedido ' + order.id.slice(0, 8) + ' · ' + dateTime(order.criado_em)),
         el('h2', { class: 'food-status', role: 'status' }, labels[order.status]),
+        order.status === 'saiu_entrega' ? deliveryPosition(position) : null,
+        preferences,
+        slug ? el('a', { href: '?loja=' + encodeURIComponent(slug) + '&repetir=' + encodeURIComponent(code), class: 'botao-planos' }, 'Repetir este pedido') : null,
         order.previsao ? el('div', { class: 'food-previsao' },
           el('strong', {}, forecastText(order.previsao)),
           el('p', {}, 'Estimativa atualizada pela fila e pela capacidade da cozinha. Pode variar. Não inclui o tempo de entrega.'),
@@ -210,6 +219,7 @@ async function open() {
         p_itens: cart.map(line => ({ id: line.id, quantidade: line.quantidade, adicionais: line.adicionais })),
         p_codigo: code, p_total: totals().total, p_observacao: data.observacao,
       }, false);
+      sessionStorage.setItem(lastOrderKey, code);
       cart = [];
       saveCart();
       sessionStorage.removeItem(pendingKey);
@@ -349,7 +359,23 @@ async function open() {
     }, 'secundario'))));
   basket.append(lines, moreButton, moreChoices, checkout);
   content.append(button('Ver meu pedido', showSummary, 'secundario'), menu, basket);
+  const lastCode = sessionStorage.getItem(lastOrderKey);
+  if (/^[a-f0-9]{64}$/.test(lastCode || '')) content.prepend(el('a', { href: '?loja=' + encodeURIComponent(slug) + '&repetir=' + encodeURIComponent(lastCode), class: 'botao-planos' }, 'Repetir último pedido desta sessão'));
   app.replaceChildren(content);
+  const repeatCode = new URLSearchParams(location.search).get('repetir');
+  if (repeatCode) {
+    try {
+      if (!/^[a-f0-9]{64}$/.test(repeatCode)) throw new Error('Link de pedido inválido.');
+      const previous = await db.rpc('food_repetir_pedido', { p_codigo: repeatCode }, false);
+      if (previous.slug !== slug) throw new Error('Este pedido pertence a outro estabelecimento.');
+      const rebuilt = repeatLines(previous.itens, shop.itens, shop.adicionais);
+      if (cart.length && !confirm('Substituir o carrinho atual pelos produtos do pedido anterior?')) throw new Error('Carrinho atual preservado.');
+      cart = rebuilt.lines;
+      saveCart();
+      content.prepend(el('p', { role: 'status' }, 'Pedido anterior carregado para revisão com os preços e a taxa atuais. Nenhum pedido foi enviado.' + (rebuilt.skipped ? ' ' + rebuilt.skipped + ' item(ns) indisponível(is) não foram incluídos.' : '')));
+    } catch (error) { notify(error.message, true); }
+    history.replaceState(null, '', location.pathname + '?loja=' + encodeURIComponent(slug));
+  }
   updateMode();
   if (cart.length) showSummary();
   else showStep(0, false, false);

@@ -14,7 +14,7 @@
 import { db } from './clinica/supabase.js';
 import { access } from './clinica/acesso.js';
 import { app, dateKey, el, field, form, input, notify, section, select } from './core/ui.js';
-import { currentPlan, planOptions } from './core/planos.js?v=20261206';
+import { currentPlan, planOptions } from './core/planos.js?v=20261212-beneficios';
 
 import { foodModes, modeOptions } from './alimentacao/modalidades.js?v=20261207-modalidades';
 
@@ -70,7 +70,7 @@ async function render() {
           finally { managementControl.disabled = false; }
         };
         managementField = el('div', {}, field('Gestão Profissional · salva ao selecionar', managementControl),
-          el('p', {}, 'Libera previsão de preparo e caixa. Escolha e salve o plano Profissional (R$ 59,90/mês) ou Premium e ative a assinatura ou teste.'));
+          el('p', {}, 'Salvar o plano Profissional ou Premium libera automaticamente a gestão. Este controle permite uma suspensão manual do caixa e da previsão. Os demais benefícios seguem o plano ativo.'));
         const modeControl = select('modalidade', [['', 'Selecione a modalidade'], ...modeOptions()], company.modalidade || '');
         const modeStatus = el('p', { role: 'status', 'aria-live': 'polite' },
           company.modalidade ? 'Modalidade liberada: ' + foodModes[company.modalidade]?.label : 'Aguardando sua liberação de modalidade.');

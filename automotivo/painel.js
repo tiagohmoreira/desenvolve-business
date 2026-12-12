@@ -1,8 +1,9 @@
+import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { reaisInput, priceBlock } from './precos.js?v=precos-20261209';
 import { db } from './supabase.js?v=20261208-rental';
 import { access } from './acesso.js?v=20261208-rental';
 import { app, button, currency, dateKey, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
-import { planHeader, planCards } from '../core/planos.js?v=locacao-20261208';
+import { planHeader, planCards } from '../core/planos.js?v=20261212-beneficios';
 import { vehicleSelectors } from './catalogo.js?v=versoes-20261209';
 import { equipment, fuels, imageTypes, transmissions, validatePhotos, vehicleData, carName, carPrice } from './modelo.js?v=precos-20261209';
 import { carousel, placeholder } from './galeria.js?v=20261208-rental';
@@ -183,6 +184,7 @@ async function render(){
    if(!visible.length)grid.append(el('p',{},'Nenhum veículo nesta situação.'));
   };
   filter.addEventListener('change',draw);root.append(field('Mostrar estoque',filter),grid);draw();
+  root.append(await growthPanel(db, company, 'automotivo', publicLink.href));
   root.append(el('details',{},el('summary',{},'Cadastrar outra loja'),create));
  }
  app.querySelector('#automotivo-panel')?.remove();app.append(root);

@@ -1,5 +1,5 @@
 @import url("../core/tema.css?v=20261207");
-@import url("../core/painel-profissional.css?v=20261207");
+@import url("../core/painel-profissional.css?20261212-beneficios");
 .food-painel [hidden] { display: none !important; }
 .food-gestao-resumo { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
 .food-gestao-resumo strong { font-size: 1.3rem; overflow-wrap: anywhere; }

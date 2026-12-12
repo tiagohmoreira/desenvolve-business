@@ -1,3 +1,4 @@
+import { returnConsent, attendanceConfirmation, waitingList } from '../core/cliente-retorno.js?v=20261212-beneficios';
 import { db } from '../core/supabase.js?v=melhorias-20261206';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, time, whatsapp } from '../core/ui.js';
 
@@ -40,7 +41,7 @@ async function manageReservation(code) {
     notify('Agendamento alterado.');
   });
   day.addEventListener('change', () => run(refresh));
-  app.replaceChildren(section('Gerenciar meu agendamento', current, bookingForm));
+  app.replaceChildren(section('Gerenciar meu agendamento', current, attendanceConfirmation(db, 'barbearia', code), returnConsent(db, 'barbearia', code), bookingForm));
   await refresh();
 }
 
@@ -230,6 +231,8 @@ async function open() {
         booking.replaceWith(section('Horário reservado',
           el('p', {}, dateTime(reservation.inicio) + ' · ' + currency(reservation.preco)),
           el('p', {}, 'Código da reserva: ' + reservation.id),
+          reservation.codigo_gestao ? attendanceConfirmation(db, 'barbearia', reservation.codigo_gestao) : null,
+          reservation.codigo_gestao ? returnConsent(db, 'barbearia', reservation.codigo_gestao) : null,
           reservation.codigo_gestao ? el('a', {
             href: './index.html#reserva=' + encodeURIComponent(reservation.codigo_gestao),
             onclick: event => {
@@ -256,6 +259,8 @@ async function open() {
       }
     }));
   app.append(booking);
+  const waiting = await waitingList(db, 'barbearia', slug, shop).catch(() => null);
+  if (waiting) app.append(waiting);
   paint();
   for (const control of [service, person, day]) {
     control.addEventListener('change', () => run(() => refreshSlots({ changed: true })));
