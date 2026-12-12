@@ -1,3 +1,4 @@
+import { outlineSource, validateItemPhoto } from './fotos.js?v=20261212-fotos';
 import { db } from './supabase.js';
 import { access } from './acesso.js';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
@@ -21,9 +22,10 @@ const imageTypes = 'image/jpeg,image/png,image/webp,image/avif';
 function imageControl(title, name = 'foto') {
   return field(title, input(name, { type: 'file', accept: imageTypes }));
 }
-async function upload(file, companyId) {
+async function upload(file, companyId, product = false) {
   if (!file?.size) return null;
   if (!imageTypes.split(',').includes(file.type) || file.size > 3145728) throw new Error('Use uma imagem JPG, PNG, WebP ou AVIF de até 3 MB.');
+  if (product) validateItemPhoto(file);
   return db.upload(companyId, file);
 }
 function editor(title, controls, save) {
@@ -207,15 +209,54 @@ async function companyPanel(container, company, version) {
     const type = select('tipo', mode.types.map(key => [key, foodTypes[key].label]), item.tipo || mode.types[0]);
     const size = input('tamanho', { value: item.tamanho || '', maxlength: 40, placeholder: 'P, M, G ou 500 g' });
     const sizeField = field('Tamanho da marmita', size);
-    const preview = el('div', { class: 'food-ilustracao', role: 'img' });
+    const photoInput = input('foto', { type: 'file', accept: imageTypes });
+    const remove = item.foto ? input('remover_foto', { type: 'checkbox' }) : null;
+    const preview = el('img', { class: 'food-foto-preview' });
+    let previewVersion = 0;
     function updateType() {
       const info = foodTypes[type.value];
-      preview.textContent = info.icon;
-      preview.setAttribute('aria-label', info.label + ' — ilustração padrão');
+      const source = photoInput.dataset?.preview || (!remove?.checked && db.media(item.foto));
+      preview.src = source || outlineSource(type.value);
+      preview.alt = source ? (item.nome || 'Foto do produto') : info.label + ' — contorno ilustrativo';
+      preview.classList.toggle('food-contorno', !source);
       sizeField.hidden = type.value !== 'marmita';
       size.disabled = type.value !== 'marmita';
     }
     type.onchange = updateType;
+    photoInput.onchange = async () => {
+      const current = ++previewVersion;
+      photoInput.setCustomValidity('');
+      delete photoInput.dataset.preview;
+      const file = photoInput.files[0];
+      try {
+        validateItemPhoto(file);
+        if (file) {
+          const reader = new FileReader();
+          const source = await new Promise((resolve, reject) => {
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+            reader.readAsDataURL(file);
+          });
+          if (current !== previewVersion) return;
+          photoInput.dataset.preview = source;
+          if (remove) remove.checked = false;
+        }
+      } catch (error) {
+        if (current !== previewVersion) return;
+        photoInput.setCustomValidity(error.message);
+        photoInput.reportValidity();
+      }
+      updateType();
+    };
+    if (remove) remove.onchange = () => {
+      ++previewVersion;
+      if (remove.checked) {
+        photoInput.value = '';
+        delete photoInput.dataset.preview;
+        photoInput.setCustomValidity('');
+      }
+      updateType();
+    };
     updateType();
     return [
       field('Tipo de produto', type), preview,
@@ -224,8 +265,8 @@ async function companyPanel(container, company, version) {
       field(mode.description, el('textarea', { name: 'descricao', maxlength: 1000, rows: 3 }, item.descricao || '')),
       field('Categoria', input('categoria', { value: item.categoria || mode.categories[0], list: 'food-categorias', required: true, maxlength: 80 })),
       field('Preço (R$)', input('preco', { type: 'number', min: 0, max: 9999, step: '.01', value: item.preco, required: true })),
-      imageControl('Foto do item (até 3 MB)'),
-      item.foto ? field('Remover foto', input('remover_foto', { type: 'checkbox' })) : null,
+      field('Foto do produto (opcional · uma imagem de até 2 MB)', photoInput),
+      remove ? field('Remover foto', remove) : null,
       el('div', {}, el('p', {}, mode.extras + ' permitidos'),
         ...extras.map(extra => field(extra.nome + ' · ' + currency(extra.preco) + (extra.ativo ? '' : ' · Indisponível'),
           input('adicionais', { type: 'checkbox', value: extra.id, checked: item.adicionais?.includes(extra.id) })))),
@@ -233,7 +274,7 @@ async function companyPanel(container, company, version) {
     ];
   }
   const saveItem = item => async (data, node) => {
-    const photo = await upload(node.elements.foto.files[0], company.id);
+    const photo = await upload(node.elements.foto.files[0], company.id, true);
     await save('food_itens', {
       nome: data.nome.trim(), descricao: data.descricao.trim(), categoria: data.categoria.trim(),
       tipo: data.tipo, tamanho: data.tipo === 'marmita' ? (data.tamanho || '').trim() : '',
@@ -245,7 +286,7 @@ async function companyPanel(container, company, version) {
   const visibleItems = items.filter(item => permittedType(profile.modalidade, item.tipo));
   const catalog = mode ? section('Meu cardápio · ' + mode.label,
     el('p', {}, 'Cada estabelecimento administra seu próprio cardápio e seus pedidos.'),
-    el('p', {}, 'Sem foto, o cliente verá o ícone do tipo de produto. Você pode cadastrar uma foto real a qualquer momento.'),
+    el('p', {}, 'Cada produto aceita uma única foto opcional de até 2 MB. Sem foto, aparece um contorno minimalista do tipo de produto. Você pode trocar ou remover a foto.'),
     el('datalist', { id: 'food-categorias' }, mode.categories.map(value => el('option', { value }))),
     editor('Adicionar produto', itemFields(), saveItem()),
     ...visibleItems.map(item => editor(item.nome + ' · ' + currency(item.preco) + (item.ativo ? '' : ' · Esgotado'), itemFields(item), saveItem(item))),

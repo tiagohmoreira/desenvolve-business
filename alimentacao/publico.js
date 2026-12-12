@@ -1,3 +1,4 @@
+import { outlineSource } from './fotos.js?v=20261212-fotos';
 import { db } from './supabase.js';
 import { app, button, currency, dateTime, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
 
@@ -83,7 +84,7 @@ async function track(code) {
 
 function foodIllustration(type) {
   const info = foodTypes[type] || { icon: '🍽️', label: 'Alimento' };
-  return el('div', { class: 'food-ilustracao', role: 'img', 'aria-label': info.label + ' — ilustração do tipo de produto' }, info.icon);
+  return el('div', { class: 'food-ilustracao' }, el('img', { src: outlineSource(type), alt: info.label + ' — contorno ilustrativo' }));
 }
 
 async function open() {

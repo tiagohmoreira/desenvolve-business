@@ -58,3 +58,8 @@ textarea { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; 
 @media (max-width: 480px) {
  .food-publico #carrinho .food-carrinho-item { grid-template-columns: minmax(0,1fr); grid-template-areas: 'descricao' 'controles'; gap: .4rem .65rem; }
 }
+
+.food-ilustracao { background: transparent; border: 0; }
+.food-ilustracao > img { width: 50%; max-width: 12rem; height: auto; }
+.food-foto-preview { display: block; width: 100%; max-width: 24rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .75rem; margin-block: 1rem; }
+.food-foto-preview.food-contorno { object-fit: contain; box-sizing: border-box; padding: 2rem; }
