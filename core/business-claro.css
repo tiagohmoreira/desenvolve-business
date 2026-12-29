@@ -1,0 +1,111 @@
+/* Desenvolve Business — interface clara, referência aprovada em 29/12/2026 */
+:root {
+ color-scheme:light;
+ --bg:#faf7f2; --panel:#fff; --line:#e5dfd6; --gold:#b6532c;
+ --paper:#191612; --muted:#6d665f;
+ --business-heading:Impact,Haettenschweiler,"Arial Narrow","Franklin Gothic Medium",sans-serif;
+ --business-radius:1.35rem;
+}
+html[data-business-design] {background:var(--bg);scroll-padding-bottom:6rem;}
+html[data-business-design] body {margin:0;min-height:100dvh;background:var(--bg);color:var(--paper);font:1rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+html[data-business-design] body > header {background:#15120f;color:#fffaf4;border:0;padding:0;}
+html[data-business-design] body > header > div {max-width:1180px;margin:auto;padding:1.3rem clamp(1.2rem,4vw,2.5rem);min-height:88px;display:flex;align-items:center;justify-content:space-between;gap:.75rem 1.5rem;flex-wrap:wrap;}
+html[data-business-design] header :is(a,h1,.marca) {color:#fffaf4;}
+html[data-business-design] header .marca {font:1.35rem/1.1 var(--business-heading);font-weight:800;letter-spacing:.015em;text-transform:uppercase;}
+html[data-business-design] header span {display:inline;color:#c9c0b5;font-size:.875rem;letter-spacing:.05em;}
+html[data-business-design] :is(h1,h2,h3) {color:var(--paper);font-family:var(--business-heading);font-weight:800;line-height:1.12;letter-spacing:.015em;text-transform:uppercase;overflow-wrap:break-word;}
+html[data-business-design] h1 {font-size:clamp(2.3rem,5.5vw,4rem);margin:0 0 1rem;}
+html[data-business-design] h2 {font-size:clamp(1.8rem,4vw,2.7rem);margin:0 0 1.2rem;}
+html[data-business-design] h3 {font-size:clamp(1.25rem,2.5vw,1.65rem);margin:0 0 .6rem;}
+html[data-business-design] :is(p,small) {color:var(--muted);}
+html[data-business-design] small {font-size:.875rem;}
+html[data-business-design] a {color:#93401f;text-underline-offset:.2em;}
+html[data-business-design] main {max-width:1180px;margin:auto;padding:clamp(1.4rem,4vw,2.5rem);padding-bottom:max(3rem,env(safe-area-inset-bottom));}
+html[data-business-design] :is(section,.card,.plano-card,.food-produto,.veiculo-card) {background:#fff;border:1px solid var(--line);border-radius:var(--business-radius);box-shadow:none;color:var(--paper);}
+html[data-business-design] section {padding:clamp(1.15rem,3vw,2rem);margin-top:1.25rem;}
+html[data-business-design] .hero {padding-top:.75rem;padding-bottom:1.5rem;}
+html[data-business-design] :is(input,select,textarea) {background:#fff;color:var(--paper);border:1px solid #cfc6ba;border-radius:.8rem;padding:.8rem .9rem;font:inherit;min-width:0;max-width:100%;min-height:50px;}
+html[data-business-design] textarea {width:100%;}
+html[data-business-design] label {font-weight:600;font-size:.95rem;}
+html[data-business-design] input::placeholder,html[data-business-design] textarea::placeholder {color:#7c7369;opacity:1;}
+html[data-business-design] :is(input[type=checkbox],input[type=radio]) {width:1.4rem;height:1.4rem;min-height:1.4rem;accent-color:#191612;flex:0 0 1.4rem;padding:0;}
+html[data-business-design] form {gap:1rem;}
+html[data-business-design] button {background:#b6532c;color:white;border:1px solid #b6532c;border-radius:1rem;padding:.9rem 1.3rem;font-size:1rem;font-weight:750;min-height:52px;line-height:1.4;box-shadow:none;cursor:pointer;overflow-wrap:anywhere;}
+html[data-business-design] button:hover:not(:disabled) {background:#954020;border-color:#954020;}
+html[data-business-design] button.secundario {background:#fff;color:#362a21;border-color:#d9cec1;}
+html[data-business-design] button.secundario:hover:not(:disabled) {background:#f1ebe3;border-color:#ad9987;}
+html[data-business-design] button:disabled {cursor:not-allowed;opacity:.55;}
+html[data-business-design] :focus-visible {outline:3px solid #b6532c;outline-offset:4px;}
+html[data-business-design] :is(summary,.business-disponivel) {color:#93401f;}
+html[data-business-design] summary {font-weight:700;padding:.35rem 0;min-height:44px;}
+html[data-business-design] details {border-color:var(--line);}
+html[data-business-design] .item {padding:1.2rem 0;border-color:var(--line);}
+html[data-business-design] .painel-identidade {border-color:var(--line);padding:1rem 0 1.75rem;gap:1.5rem;}
+html[data-business-design] .painel-empresa h1 {font-size:clamp(2rem,5vw,3.6rem);letter-spacing:.01em;}
+html[data-business-design] .personalizar-marca {color:var(--muted);font-size:.9rem;}
+html[data-business-design] :is(.assinatura-status,.assinatura-plano) {background:#fff;border:1px solid var(--line);color:var(--paper);border-radius:3rem;font-size:.875rem;}
+html[data-business-design] .assinatura-status.ativa {background:#edf5ed;border-color:#cfe1d0;color:#285d35;}
+html[data-business-design] .assinatura-status.ativa .assinatura-ponto {background:#3b7b49;box-shadow:none;animation:none;}
+html[data-business-design] .assinatura-preco {color:var(--paper);}
+html[data-business-design] .botao-planos {color:#93401f;border:1px solid #d9c3b6;background:#fff;padding:.8rem 1.1rem;border-radius:.9rem;}
+html[data-business-design] .logo-espaco {color:#75695d;border-color:#c8b9a7;background:#f3eee7;}
+html[data-business-design] :is(.painel-profissional .painel-agenda,.painel-profissional .painel-planos) {padding:1.5rem 0;background:transparent;border:0;}
+html[data-business-design] .painel-profissional .painel-planos {border-top:1px solid var(--line);}
+html[data-business-design] :is(.painel-profissional .calendario-dia,.painel-profissional .painel-agenda .item,.food-contador) {background:#fff;border:1px solid var(--line);color:var(--paper);border-radius:1rem;}
+html[data-business-design] .painel-profissional .painel-agenda .item {padding:1.3rem 1.6rem;}
+html[data-business-design] .painel-profissional .painel-agenda .item::before {background:#b6532c;}
+html[data-business-design] :is(.escolha,.dia-visual) {background:#fff;color:var(--paper);border:1px solid var(--line);border-radius:.9rem;min-height:52px;}
+html[data-business-design] :is(.escolha[aria-pressed=true],.painel-profissional .calendario-dia[aria-pressed=true]) {background:#191612;border-color:#191612;color:#fff;}
+html[data-business-design] :is(.escolha[aria-pressed=true],.painel-profissional .calendario-dia[aria-pressed=true]) :is(small,strong,span) {color:#fff;}
+html[data-business-design] .planos-cards {gap:1.1rem;}
+html[data-business-design] .plano-card {background:#fff;padding:1.5rem;gap:.8rem;}
+html[data-business-design] .plano-card :is(p,strong) {color:var(--paper);}
+html[data-business-design] .plano-card small {color:var(--muted);}
+html[data-business-design] .plano-card.atual {background:#fff8f2;border:2px solid #b6532c;color:var(--paper);}
+html[data-business-design] .plano-atual {background:#f0e5db;color:#5c341f;}
+html[data-business-design] .plano-desenvolvimento {background:#f7eee5;color:#774b29;border-color:#dac6b2;font-size:.875rem;}
+html[data-business-design] :is(.food-progresso li,.chips li) {background:#fff;border-color:var(--line);color:var(--muted);font-size:.875rem;}
+html[data-business-design] .food-progresso li[aria-current=step] {background:#191612;color:white;border-color:#191612;}
+html[data-business-design] .food-produto > strong,html[data-business-design] .veiculo-preco {font-family:var(--business-heading);font-size:2rem;color:var(--paper);}
+html[data-business-design] :is(.food-totais .food-total,.food-status,.food-previsao strong) {color:#93401f;}
+html[data-business-design] .food-etapas li.concluida {color:var(--paper);}
+html[data-business-design] .food-etapas li[aria-current=step] {background:#f4e9df;}
+html[data-business-design] .food-previsao {background:#fff6ed;border-color:#dbc1ad;}
+html[data-business-design] :is(.foto-pendente,.carrossel-foto) {background:#f0ebe3;}
+html[data-business-design] .selo-locacao {background:#f4ede3;border-color:#dfd0bd;color:#67482e;}
+html[data-business-design] .valor-diaria {color:var(--paper);}
+html[data-business-design] #mensagem:not(:empty) {background:#f3e8dc;border:1px solid #dfccb7;border-radius:.8rem;padding:.85rem 1.1rem;margin:1rem auto;color:#714125;}
+html[data-business-design] #mensagem.erro {color:#942e22;background:#fff0eb;border-color:#e5bfb4;}
+/* Lista de serviços: marca de seleção, nome e duração, preço alinhado. */
+html[data-business-design] .business-native-select {position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);}
+html[data-business-design] .business-services {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important;border:1px solid var(--line);border-radius:1.3rem;overflow:hidden;}
+html[data-business-design] .business-services > .business-service {display:grid;grid-template-columns:2rem minmax(0,1fr) auto;gap:1rem;align-items:center;padding:1.3rem 1rem;text-align:left;background:#fff;color:var(--paper);border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:100px;font-size:1rem;}
+html[data-business-design] .business-services > .business-service:last-child {border-bottom:0;}
+html[data-business-design] .business-service-check {width:1.8rem;height:1.8rem;border:2px solid #d7cfc4;border-radius:50%;display:grid;place-items:center;color:transparent;}
+html[data-business-design] .business-service[aria-pressed=true] .business-service-check {background:#191612;border-color:#191612;color:#fff;}
+html[data-business-design] .business-service-copy {min-width:0;display:grid;gap:.25rem;}
+html[data-business-design] .business-service-name {font-family:var(--business-heading);font-size:1.5rem;line-height:1.15;text-transform:uppercase;letter-spacing:.02em;}
+html[data-business-design] .business-service-duration {font-size:1rem;color:var(--muted)!important;font-weight:400;}
+html[data-business-design] .business-services .business-service-price {font-family:var(--business-heading);font-size:1.5rem;color:var(--paper)!important;white-space:nowrap;}
+html[data-business-design] .business-services > .business-service:hover:not(:disabled) {background:#faf7f2;border-color:var(--line);}
+html[data-business-design] .business-services > .business-service[aria-pressed=true] :is(.business-service-name,.business-service-copy) {color:var(--paper);}
+html[data-business-design] .total-reserva {position:static;display:flex;justify-content:space-between;padding:1rem;background:#f2e9de;color:var(--paper);border:1px solid var(--line);border-radius:1rem;font-size:1.1rem;}
+html[data-business-design] .business-booking > form > button[type=submit] {position:sticky;bottom:max(.6rem,env(safe-area-inset-bottom));z-index:4;width:100%;min-height:64px;border-radius:1.1rem;box-shadow:0 6px 24px #9b442326;text-transform:uppercase;letter-spacing:.04em;}
+html[data-business-design] nav {background:transparent;color:var(--paper);}
+@media(max-width:600px) {
+ html[data-business-design] main {padding:1.2rem .9rem 3rem;}
+ html[data-business-design] header > div {min-height:76px;padding:1.15rem;}
+ html[data-business-design] h1 {font-size:2.3rem;}
+ html[data-business-design] section {border-radius:1.2rem;padding:1.15rem;}
+ html[data-business-design] .business-services > .business-service {grid-template-columns:1.6rem minmax(0,1fr) auto;gap:.7rem;padding:1.2rem .85rem;}
+ html[data-business-design] .business-service-name {font-size:1.25rem;}
+ html[data-business-design] .business-services .business-service-price {font-size:1.25rem;}
+ html[data-business-design] .business-service-check {width:1.5rem;height:1.5rem;}
+ html[data-business-design] .business-service-duration {font-size:.95rem;}
+ html[data-business-design] .planos-cards {grid-template-columns:1fr;}
+}
+@media(prefers-reduced-motion:reduce) {html[data-business-design] * {scroll-behavior:auto;animation:none;}}
+
+html[data-business-design] body > header:not(:has(> div)) {padding:1.5rem clamp(1.2rem,4vw,2.5rem);}
+html[data-business-design] body > header :is(a,h1,.marca) {color:#fffaf4;}
+html[data-business-design] .business-services > .business-service[aria-pressed=true] {background:#fff;color:var(--paper);border-color:var(--line);}

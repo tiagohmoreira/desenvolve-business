@@ -125,10 +125,21 @@ async function open() {
   payment.required = true;
   let acceptsPix = null;
 
-  const serviceCards = el('div', {class:'horarios-visuais'});
+  const serviceCards = el('div', {class:'horarios-visuais business-services', role:'group', 'aria-label':'Escolha um serviço'});
+  service.classList.add('business-native-select');
+  person.classList.add('business-native-select');
   const personCards = el('div', {class:'horarios-visuais'});
   function choices(container, control, options) {
-    container.replaceChildren(...options.map(([value,label]) => el('button',{type:'button',class:'escolha', 'aria-pressed':String(control.value===value), onclick:()=>{control.value=value;control.dispatchEvent(new Event('change'));}},label)));
+    container.replaceChildren(...options.map(([value,label]) => {
+      const row = control === service ? shop.servicos.find(item => item.id === value) : null;
+      const content = row ? [
+        el('span', {class:'business-service-check','aria-hidden':'true'}, '✓'),
+        el('span', {class:'business-service-copy'}, el('span', {class:'business-service-name'}, row.nome), el('span', {class:'business-service-duration'}, row.minutos + ' min')),
+        el('span', {class:'business-service-price'}, currency(row.preco)),
+      ] : [label];
+      return el('button', {type:'button',class:row?'escolha business-service':'escolha', 'aria-label':label, 'aria-pressed':String(control.value===value),
+        onclick:()=>{control.value=value;control.dispatchEvent(new Event('change'));}}, ...content);
+    }));
   }
   function paint() {
     choices(serviceCards,service,shop.servicos.map(r=>[r.id,r.nome+' · '+currency(r.preco)+' · '+r.minutos+' min']));
@@ -258,6 +269,7 @@ async function open() {
         saving = false;
       }
     }));
+  booking.classList.add('business-booking');
   app.append(booking);
   const waiting = await waitingList(db, 'barbearia', slug, shop).catch(() => null);
   if (waiting) app.append(waiting);
