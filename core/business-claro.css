@@ -1,9 +1,10 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap");
 /* Desenvolve Business — interface clara, referência aprovada em 29/12/2026 */
 :root {
  color-scheme:light;
  --bg:#faf7f2; --panel:#fff; --line:#e5dfd6; --gold:#b6532c;
  --paper:#191612; --muted:#6d665f;
- --business-heading:Impact,Haettenschweiler,"Arial Narrow","Franklin Gothic Medium",sans-serif;
+ --business-heading:"Barlow Condensed",Impact,Haettenschweiler,"Arial Narrow","Franklin Gothic Medium",sans-serif;
  --business-radius:1.35rem;
 }
 html[data-business-design] {background:var(--bg);scroll-padding-bottom:6rem;}
