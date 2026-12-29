@@ -1,3 +1,4 @@
+import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { reaisInput, priceBlock } from './precos.js?v=precos-20261209';
 import { db } from './supabase.js?v=20261208-rental';
@@ -100,6 +101,7 @@ async function render(){
  else{
   const tenant={empresa_id:'eq.'+company.id};
   const profile=profiles.find(p=>p.empresa_id===company.id);
+  companyHeader('automotivo', company, photoURL(profile.logo), true);
   const [subscriptions,vehicles]=await Promise.all([db.list('auto_assinaturas',tenant),(async()=>{
    const result=[];
    for(let offset=0;;offset+=200){const batch=await db.list('auto_veiculos',{...tenant,order:'criado_em.desc,id',limit:200,offset});result.push(...batch);if(batch.length<200)break;}
@@ -137,6 +139,7 @@ async function render(){
     await render();notify('Dados da loja salvos.');
    }catch(error){if(uploaded&&!saved)await db.removeMedia([uploaded]).catch(()=>{});throw error;}
   })));
+  logoPreview(photo, photoURL(profile.logo), 'automotivo', company.nome);
   if(rentalEnabled){
    root.append(section('Texto-padrão da locação',el('p',{},'Versão atual: '+(profile.locacao_texto_versao||1)+'. O texto salvo vale para as próximas propostas. Documentos anteriores conservam a versão original.'),
     el('p',{},'Você pode usar: {{nome}}, {{telefone}}, {{endereco}}, {{veiculo}}, {{loja}}, {{retirada}}, {{devolucao}}, {{diarias}}, {{diaria}} e {{total}}.'),
@@ -190,3 +193,4 @@ async function render(){
  app.querySelector('#automotivo-panel')?.remove();app.append(root);
 }
 access('Painel da loja de veículos',render,true);
+

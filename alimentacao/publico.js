@@ -1,3 +1,4 @@
+import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { repeatLines } from './recompra.js?v=20261212-beneficios';
 import { returnConsent } from '../core/cliente-retorno.js?v=20261212-beneficios';
 import { deliveryPosition } from './rastreio.js?v=20261212-beneficios';
@@ -119,6 +120,7 @@ async function open() {
   }
   shop.itens = shop.itens.filter(item => permittedType(shop.modalidade, item.tipo));
   document.title = shop.nome + ' | Cardápio';
+  companyHeader('alimentacao', shop, db.media(shop.logo));
   const logo = db.media(shop.logo);
   const content = el('div', { class: 'hero painel-profissional food-publico' },
     el('div', { class: 'painel-identidade' },
@@ -265,7 +267,7 @@ async function open() {
     }
     const progress = el('ol', { class: 'food-progresso', 'aria-label': 'Etapas do pedido' },
       [...steps.map(row => row.title), 'Revisão'].map((title, position) => el('li',
-        { 'aria-current': position === stepIndex ? 'step' : null }, title)));
+        { class: position < stepIndex ? 'business-food-done' : '', 'aria-current': position === stepIndex ? 'step' : null }, title)));
     if (!addingMore) menu.append(progress);
     const back = () => {
       if (addingMore) menu.append(button('Voltar ao pedido', showSummary, 'secundario'));
@@ -387,3 +389,4 @@ run(open).then(ok => {
       button('Tentar novamente', () => location.reload(), 'secundario')));
   }
 });
+

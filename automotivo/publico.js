@@ -1,3 +1,4 @@
+import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { priceBlock } from './precos.js?v=precos-20261209';
 import { db } from './supabase.js?v=20261208-rental';
 import { app, button, currency, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
@@ -25,6 +26,7 @@ function interestForm(shop, car) {
  return node;
 }
 function draw(shop){
+ companyHeader('automotivo', shop, db.media(shop.logo));
  document.title=shop.nome+' | Veículos';
  const heading=el('div',{class:'vitrine-cabecalho loja-resumo'},shop.logo?el('img',{class:'logo',src:db.media(shop.logo),alt:'Logo de '+shop.nome}):null,
   el('div',{},el('h1',{},shop.nome),el('p',{},shop.cidade||'Encontre seu próximo carro'),whatsapp(shop.whatsapp,'Olá! Gostaria de saber mais sobre os veículos.','Fale com a loja')));
@@ -80,3 +82,4 @@ if(proposalCode){
  setInterval(()=>{if(!document.hidden)refresh().catch(()=>notify('Não foi possível atualizar o estoque. Recarregue antes de consultar um veículo.',true));},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)run(refresh);});
 }
+

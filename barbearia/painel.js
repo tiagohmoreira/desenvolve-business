@@ -1,3 +1,4 @@
+import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { db } from '../core/supabase.js?v=melhorias-20261206';
 import {
@@ -68,6 +69,7 @@ async function companyPanel(container, company) {
     list('servicos', 'nome'), list('expedientes', 'dia,inicio'), list('ausencias', 'primeiro_dia'),
   ]);
   const profile = profiles[0];
+  companyHeader('barbearia', company, db.media(profile.logo), true);
   const logoSrc = db.media(profile.logo);
   const subscription = subscriptions[0];
   const active = subscription.ativa && (!subscription.vence_em || subscription.vence_em >= dateKey(new Date()));
@@ -137,6 +139,7 @@ async function companyPanel(container, company) {
   }));
 
   branding.id = 'identidade';
+  logoPreview(branding.querySelector('input[name=logo]'), db.media(profile.logo), 'barbearia', company.nome);
   const staffFields = row => [
     field('Nome', input('nome', { required: true, minlength: 2, maxlength: 100, value: row?.nome })),
     field('Disponível para agendamento', input('ativo', { type: 'checkbox', checked: row?.ativo ?? true })),
@@ -328,3 +331,4 @@ async function companyPanel(container, company) {
 }
 
 access('Painel da barbearia', render, true);
+

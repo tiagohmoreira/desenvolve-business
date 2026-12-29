@@ -1,3 +1,5 @@
+import { guidedBooking, dayLabel } from '../core/agendamento-guiado.js?v=20261229-refino';
+import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { returnConsent, attendanceConfirmation, waitingList } from '../core/cliente-retorno.js?v=20261212-beneficios';
 import { db } from '../core/supabase.js?v=melhorias-20261206';
 import { app, button, currency, dateKey, dateTime, digits, el, field, form, input, notify, run, section, select, time, whatsapp } from '../core/ui.js';
@@ -100,6 +102,7 @@ async function open() {
     showHistory(shop);
     return;
   }
+  companyHeader('barbearia', shop, db.media(shop.logo));
   document.title = shop.nome + ' | Agendamento';
   app.replaceChildren(el('div', { class: 'hero' }, image(shop.logo, 'Logotipo de ' + shop.nome, 'logo'),
     el('h1', {}, shop.nome),
@@ -124,6 +127,10 @@ async function open() {
   const payment = select('forma_pagamento', []);
   payment.required = true;
   let acceptsPix = null;
+  let guide;
+  for (const control of [service, person, day]) control.value = '';
+  for (const control of [service, person]) control.prepend(el('option', {value:''}, 'Selecione'));
+  service.value = ''; person.value = '';
 
   const serviceCards = el('div', {class:'horarios-visuais business-services', role:'group', 'aria-label':'Escolha um serviço'});
   service.classList.add('business-native-select');
@@ -157,19 +164,11 @@ async function open() {
     }
     total.textContent=selected?'Total: '+currency(selected.preco)+' · '+selected.minutos+' min':'';
     for(const b of dates.children) b.setAttribute('aria-pressed',String(b.dataset.date===day.value));
-    slots.replaceChildren();
-    for(const [title,min,max] of [['Manhã',0,12],['Tarde',12,18],['Noite',18,24]]) {
-      const options=Array.from(slot.options).filter(o=>o.value && Number(time(o.value).split(':')[0])>=min && Number(time(o.value).split(':')[0])<max);
-      if(!options.length) continue;
-      const group=el('div',{class:'grupo-horas'},el('h3',{},title));
-      const grid=el('div',{class:'horarios-visuais'});
-      choices(grid,slot,options.map(o=>[o.value,o.textContent]));
-      group.append(grid);slots.append(group);
-    }
+    guide?.renderTimes();
   }
   for(let i=0;i<=60;i++){
     const d=new Date(Date.now()+i*86400000), key=dateKey(d);
-    const b=el('button',{type:'button',class:'escolha dia-visual','data-date':key,onclick:()=>{day.value=key;day.dispatchEvent(new Event('change'));}},el('small',{},new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'America/Sao_Paulo'}).format(d)),el('strong',{},key.slice(8)),el('small',{},new Intl.DateTimeFormat('pt-BR',{month:'short',timeZone:'America/Sao_Paulo'}).format(d)));
+    const b=el('button',{type:'button',class:'escolha dia-visual','data-date':key,onclick:()=>{day.value=key;day.dispatchEvent(new Event('change'));}},el('span',{},dayLabel(key)));
     dates.append(b);
   }
   for(const c of [service,person,day,slot]) c.hidden=true;
@@ -186,7 +185,7 @@ async function open() {
       paint();
     }
     const request = ++generation;
-    if (!day.value || !day.validity.valid) {
+    if (!service.value || !person.value || !day.value || !day.validity.valid) {
       slot.disabled = true;
       availability.textContent = 'Selecione uma data dentro do período disponível.';
       return;
@@ -239,7 +238,10 @@ async function open() {
         }, false);
         clearInterval(timer);
         generation++;
-        booking.replaceWith(section('Horário reservado',
+        booking.replaceWith(section('Tá marcado',
+          el('span', {class:'business-final-check', 'aria-label':'Agendamento confirmado'}, '✓'),
+          el('p', {}, shop.servicos.find(row=>row.id===data.servico)?.nome + ' · com ' + shop.profissionais.find(row=>row.id===data.profissional)?.nome),
+          el('p', {}, 'Para ' + data.nome),
           el('p', {}, dateTime(reservation.inicio) + ' · ' + currency(reservation.preco)),
           el('p', {}, 'Código da reserva: ' + reservation.id),
           reservation.codigo_gestao ? attendanceConfirmation(db, 'barbearia', reservation.codigo_gestao) : null,
@@ -271,6 +273,7 @@ async function open() {
     }));
   booking.classList.add('business-booking');
   app.append(booking);
+  guide = guidedBooking(booking.querySelector('form'), {service, person, day, slot, slots, availability});
   const waiting = await waitingList(db, 'barbearia', slug, shop).catch(() => null);
   if (waiting) app.append(waiting);
   paint();
@@ -288,3 +291,4 @@ run(open).then(ok => {
     app.replaceChildren(section('Agenda temporariamente indisponível', button('Tentar novamente', () => location.reload())));
   }
 });
+

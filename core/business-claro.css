@@ -2,7 +2,7 @@
 /* Desenvolve Business — interface clara, referência aprovada em 29/12/2026 */
 :root {
  color-scheme:light;
- --bg:#faf7f2; --panel:#fff; --line:#e5dfd6; --gold:#b6532c;
+ --bg:#faf7f2; --panel:#fff; --line:#e5dfd6; --gold:#e2b974;
  --paper:#191612; --muted:#6d665f;
  --business-heading:"Barlow Condensed",Impact,Haettenschweiler,"Arial Narrow","Franklin Gothic Medium",sans-serif;
  --business-radius:1.35rem;
@@ -20,7 +20,7 @@ html[data-business-design] h2 {font-size:clamp(1.8rem,4vw,2.7rem);margin:0 0 1.2
 html[data-business-design] h3 {font-size:clamp(1.25rem,2.5vw,1.65rem);margin:0 0 .6rem;}
 html[data-business-design] :is(p,small) {color:var(--muted);}
 html[data-business-design] small {font-size:.875rem;}
-html[data-business-design] a {color:#93401f;text-underline-offset:.2em;}
+html[data-business-design] a {color:#76551f;text-underline-offset:.2em;}
 html[data-business-design] main {max-width:1180px;margin:auto;padding:clamp(1.4rem,4vw,2.5rem);padding-bottom:max(3rem,env(safe-area-inset-bottom));}
 html[data-business-design] :is(section,.card,.plano-card,.food-produto,.veiculo-card) {background:#fff;border:1px solid var(--line);border-radius:var(--business-radius);box-shadow:none;color:var(--paper);}
 html[data-business-design] section {padding:clamp(1.15rem,3vw,2rem);margin-top:1.25rem;}
@@ -31,13 +31,13 @@ html[data-business-design] label {font-weight:600;font-size:.95rem;}
 html[data-business-design] input::placeholder,html[data-business-design] textarea::placeholder {color:#7c7369;opacity:1;}
 html[data-business-design] :is(input[type=checkbox],input[type=radio]) {width:1.4rem;height:1.4rem;min-height:1.4rem;accent-color:#191612;flex:0 0 1.4rem;padding:0;}
 html[data-business-design] form {gap:1rem;}
-html[data-business-design] button {background:#b6532c;color:white;border:1px solid #b6532c;border-radius:1rem;padding:.9rem 1.3rem;font-size:1rem;font-weight:750;min-height:52px;line-height:1.4;box-shadow:none;cursor:pointer;overflow-wrap:anywhere;}
-html[data-business-design] button:hover:not(:disabled) {background:#954020;border-color:#954020;}
+html[data-business-design] button {background:#e2b974;color:#191612;border:1px solid #e2b974;border-radius:1rem;padding:.9rem 1.3rem;font-size:1rem;font-weight:750;min-height:52px;line-height:1.4;box-shadow:none;cursor:pointer;overflow-wrap:anywhere;}
+html[data-business-design] button:hover:not(:disabled) {background:#cf9f50;border-color:#cf9f50;}
 html[data-business-design] button.secundario {background:#fff;color:#362a21;border-color:#d9cec1;}
 html[data-business-design] button.secundario:hover:not(:disabled) {background:#f1ebe3;border-color:#ad9987;}
 html[data-business-design] button:disabled {cursor:not-allowed;opacity:.55;}
-html[data-business-design] :focus-visible {outline:3px solid #b6532c;outline-offset:4px;}
-html[data-business-design] :is(summary,.business-disponivel) {color:#93401f;}
+html[data-business-design] :focus-visible {outline:3px solid #e2b974;outline-offset:4px;}
+html[data-business-design] :is(summary,.business-disponivel) {color:#76551f;}
 html[data-business-design] summary {font-weight:700;padding:.35rem 0;min-height:44px;}
 html[data-business-design] details {border-color:var(--line);}
 html[data-business-design] .item {padding:1.2rem 0;border-color:var(--line);}
@@ -48,13 +48,13 @@ html[data-business-design] :is(.assinatura-status,.assinatura-plano) {background
 html[data-business-design] .assinatura-status.ativa {background:#edf5ed;border-color:#cfe1d0;color:#285d35;}
 html[data-business-design] .assinatura-status.ativa .assinatura-ponto {background:#3b7b49;box-shadow:none;animation:none;}
 html[data-business-design] .assinatura-preco {color:var(--paper);}
-html[data-business-design] .botao-planos {color:#93401f;border:1px solid #d9c3b6;background:#fff;padding:.8rem 1.1rem;border-radius:.9rem;}
+html[data-business-design] .botao-planos {color:#76551f;border:1px solid #d9c3b6;background:#fff;padding:.8rem 1.1rem;border-radius:.9rem;}
 html[data-business-design] .logo-espaco {color:#75695d;border-color:#c8b9a7;background:#f3eee7;}
 html[data-business-design] :is(.painel-profissional .painel-agenda,.painel-profissional .painel-planos) {padding:1.5rem 0;background:transparent;border:0;}
 html[data-business-design] .painel-profissional .painel-planos {border-top:1px solid var(--line);}
 html[data-business-design] :is(.painel-profissional .calendario-dia,.painel-profissional .painel-agenda .item,.food-contador) {background:#fff;border:1px solid var(--line);color:var(--paper);border-radius:1rem;}
 html[data-business-design] .painel-profissional .painel-agenda .item {padding:1.3rem 1.6rem;}
-html[data-business-design] .painel-profissional .painel-agenda .item::before {background:#b6532c;}
+html[data-business-design] .painel-profissional .painel-agenda .item::before {background:#e2b974;}
 html[data-business-design] :is(.escolha,.dia-visual) {background:#fff;color:var(--paper);border:1px solid var(--line);border-radius:.9rem;min-height:52px;}
 html[data-business-design] :is(.escolha[aria-pressed=true],.painel-profissional .calendario-dia[aria-pressed=true]) {background:#191612;border-color:#191612;color:#fff;}
 html[data-business-design] :is(.escolha[aria-pressed=true],.painel-profissional .calendario-dia[aria-pressed=true]) :is(small,strong,span) {color:#fff;}
@@ -62,13 +62,13 @@ html[data-business-design] .planos-cards {gap:1.1rem;}
 html[data-business-design] .plano-card {background:#fff;padding:1.5rem;gap:.8rem;}
 html[data-business-design] .plano-card :is(p,strong) {color:var(--paper);}
 html[data-business-design] .plano-card small {color:var(--muted);}
-html[data-business-design] .plano-card.atual {background:#fff8f2;border:2px solid #b6532c;color:var(--paper);}
+html[data-business-design] .plano-card.atual {background:#fff8f2;border:2px solid #e2b974;color:var(--paper);}
 html[data-business-design] .plano-atual {background:#f0e5db;color:#5c341f;}
 html[data-business-design] .plano-desenvolvimento {background:#f7eee5;color:#774b29;border-color:#dac6b2;font-size:.875rem;}
 html[data-business-design] :is(.food-progresso li,.chips li) {background:#fff;border-color:var(--line);color:var(--muted);font-size:.875rem;}
 html[data-business-design] .food-progresso li[aria-current=step] {background:#191612;color:white;border-color:#191612;}
 html[data-business-design] .food-produto > strong,html[data-business-design] .veiculo-preco {font-family:var(--business-heading);font-size:2rem;color:var(--paper);}
-html[data-business-design] :is(.food-totais .food-total,.food-status,.food-previsao strong) {color:#93401f;}
+html[data-business-design] :is(.food-totais .food-total,.food-status,.food-previsao strong) {color:#76551f;}
 html[data-business-design] .food-etapas li.concluida {color:var(--paper);}
 html[data-business-design] .food-etapas li[aria-current=step] {background:#f4e9df;}
 html[data-business-design] .food-previsao {background:#fff6ed;border-color:#dbc1ad;}
@@ -91,7 +91,7 @@ html[data-business-design] .business-services .business-service-price {font-fami
 html[data-business-design] .business-services > .business-service:hover:not(:disabled) {background:#faf7f2;border-color:var(--line);}
 html[data-business-design] .business-services > .business-service[aria-pressed=true] :is(.business-service-name,.business-service-copy) {color:var(--paper);}
 html[data-business-design] .total-reserva {position:static;display:flex;justify-content:space-between;padding:1rem;background:#f2e9de;color:var(--paper);border:1px solid var(--line);border-radius:1rem;font-size:1.1rem;}
-html[data-business-design] .business-booking > form > button[type=submit] {position:sticky;bottom:max(.6rem,env(safe-area-inset-bottom));z-index:4;width:100%;min-height:64px;border-radius:1.1rem;box-shadow:0 6px 24px #9b442326;text-transform:uppercase;letter-spacing:.04em;}
+html[data-business-design] .business-booking > form > button[type=submit] {position:sticky;bottom:max(.6rem,env(safe-area-inset-bottom));z-index:4;width:100%;min-height:64px;border-radius:1.1rem;box-shadow:0 6px 24px #b58b4026;text-transform:uppercase;letter-spacing:.04em;}
 html[data-business-design] nav {background:transparent;color:var(--paper);}
 @media(max-width:600px) {
  html[data-business-design] main {padding:1.2rem .9rem 3rem;}
@@ -110,3 +110,37 @@ html[data-business-design] nav {background:transparent;color:var(--paper);}
 html[data-business-design] body > header:not(:has(> div)) {padding:1.5rem clamp(1.2rem,4vw,2.5rem);}
 html[data-business-design] body > header :is(a,h1,.marca) {color:#fffaf4;}
 html[data-business-design] .business-services > .business-service[aria-pressed=true] {background:#fff;color:var(--paper);border-color:var(--line);}
+
+
+/* Identidade do estabelecimento e navegação por etapas. */
+html[data-business-design] [hidden] {display:none!important;}
+html[data-business-design] .business-company-header {min-height:80px;}
+html[data-business-design] .business-company-brand {display:flex;align-items:center;gap:1rem;min-width:0;}
+html[data-business-design] .business-company-brand strong {font-size:clamp(1.15rem,3vw,1.7rem);line-height:1.2;overflow-wrap:anywhere;}
+html[data-business-design] .business-company-logo {width:76px;height:76px;object-fit:contain;border-radius:.8rem;background:transparent;}
+html[data-business-design] .business-logo-fallback {width:64px;height:64px;display:grid;place-items:center;flex:none;color:#e2b974;background:#24201a;border:1px solid #796849;border-radius:1rem;font-size:2rem;}
+html[data-business-design] .business-signature {font:400 10px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:#b8afa3!important;text-decoration:none;white-space:nowrap;}
+html[data-business-design] .business-logo-preview {display:flex;align-items:center;min-height:88px;margin-top:.75rem;}
+html[data-business-design] .business-logo-preview img {width:100px;height:88px;object-fit:contain;}
+html[data-business-design] .business-step {border:1px solid var(--line);border-radius:1rem;padding:1rem;scroll-margin-top:1rem;}
+html[data-business-design] .business-step-heading {display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin-bottom:.6rem;}
+html[data-business-design] .business-step-heading h3 {margin:0;}
+html[data-business-design] .business-step-summary {font-size:.95rem;flex:1 1 100%;color:var(--muted);}
+html[data-business-design] .business-step-content {display:grid;gap:1rem;}
+html[data-business-design] .business-step-check {display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;border:1px solid #d6d0c7;color:transparent;flex:none;}
+html[data-business-design] .business-step-done .business-step-check {background:#d5f78c;border-color:#b9e767;color:#305019;}
+html[data-business-design] .business-step-edit {min-height:36px;padding:.3rem .7rem;margin-left:auto;font-size:.85rem;}
+html[data-business-design] .business-check-play {animation:business-check .32s ease-out 1;}
+html[data-business-design] .business-final-check {display:grid;place-items:center;border-radius:50%;background:#e2b974;color:#191612;width:64px;height:64px;font-size:2rem;animation:business-check .4s ease-out 1;}
+html[data-business-design] .business-periods {display:flex;gap:.6rem;flex-wrap:wrap;}
+html[data-business-design] .datas-visuais {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));max-height:280px;overflow:auto;gap:.6rem;}
+html[data-business-design] .dia-visual {display:flex;align-items:center;justify-content:center;text-align:center;font:600 .95rem/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:nowrap;overflow-wrap:normal;padding:.75rem .5rem;}
+html[data-business-design] .dia-visual span {color:inherit;white-space:nowrap;}
+html[data-business-design] .food-progresso li.business-food-done::before {content:'✓ ';color:#305019;background:#d5f78c;border-radius:50%;padding:.1rem .3rem;margin-right:.3rem;}
+@keyframes business-check {0% {transform:scale(.65);opacity:.3;}70% {transform:scale(1.12);}100% {transform:scale(1);opacity:1;}}
+@media(max-width:600px) {html[data-business-design] .business-signature {flex-basis:100%;text-align:right;}html[data-business-design] .business-company-logo {width:64px;height:64px;}}
+@media(prefers-reduced-motion:reduce) {html[data-business-design] .business-check-play,html[data-business-design] .business-final-check {animation:none;}}
+
+html[data-business-design] .business-edit-logo {font-size:.8rem;color:#e2b974;white-space:nowrap;}
+html[data-business-design] .business-company-brand {flex-wrap:wrap;}
+html[data-business-design] header .marca {font:400 10px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;color:#b8afa3;}

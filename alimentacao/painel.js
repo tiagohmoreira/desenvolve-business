@@ -1,3 +1,4 @@
+import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { deliveryShare } from './rastreio.js?v=20261212-beneficios';
 import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { outlineSource, validateItemPhoto } from './fotos.js?v=20261212-fotos';
@@ -79,6 +80,7 @@ async function companyPanel(container, company, version) {
   const profile = profiles[0], subscription = subscriptions[0];
   const mode = foodModes[profile.modalidade];
   const active = subscription.ativa && (!subscription.vence_em || subscription.vence_em >= dateKey(new Date()));
+  companyHeader('alimentacao', company, db.media(profile.logo), true);
   const logo = db.media(profile.logo);
   container.append(planHeader(company, subscription, active, logo ? el('img', { src: logo, class: 'logo', alt: company.nome }) : null));
   container.append(el('p', { class: 'food-status' }, mode
@@ -338,9 +340,11 @@ async function companyPanel(container, company, version) {
       notify('Configurações salvas.');
     }));
   settings.id = 'identidade';
+  logoPreview(settings.querySelector('input[name=logo]'), db.media(profile.logo), 'alimentacao', company.nome);
   container.append(el('div', { class: 'grid' }, catalog, mode ? extrasPanel : null), settings);
   container.append(await growthPanel(db, company, 'alimentacao', publicLink.href));
   await refreshOrders();
   if (version === screenVersion) timer = setInterval(() => { if (db.session && !document.hidden) run(async () => { await refreshOrders(); if (management && version === screenVersion) await management.refresh(); }); }, 10000);
 }
 access('Painel de alimentação', render, true);
+
