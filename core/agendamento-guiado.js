@@ -8,6 +8,14 @@ export function dayLabel(key) {
   return upper(weekday)+', '+Number(key.slice(8))+' de '+upper(month);
 }
 
+export function dayCardContent(key) {
+  const date = new Date(key+'T12:00:00-03:00');
+  const weekday = new Intl.DateTimeFormat('pt-BR',{weekday:'long',timeZone:'America/Sao_Paulo'}).format(date).replace('-feira','');
+  const month = new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'America/Sao_Paulo'}).format(date);
+  const upper = value => value[0].toLocaleUpperCase('pt-BR')+value.slice(1);
+  return [el('small',{class:'business-day-week'},upper(weekday)),el('strong',{class:'business-day-number'},String(Number(key.slice(8)))),el('small',{class:'business-day-month'},upper(month))];
+}
+
 export function guidedBooking(form, {service, person, day, slot, slots, availability}) {
   const controls = [service, person, day, slot];
   const headings = Array.from(form.children).filter(node => node.tagName === 'H3');
@@ -77,7 +85,7 @@ export function guidedBooking(form, {service, person, day, slot, slots, availabi
       const [,min,max]=selected;
       const matches=options.filter(option=>{const hour=Number(time(option.value).split(':')[0]);return hour>=min&&hour<max;});
       if(!matches.length)slots.append(el('p',{},'Sem horários neste período. Escolha outro período ou dia.'));
-      slots.append(...matches.map(option=>el('button',{type:'button',class:'escolha','aria-pressed':String(slot.value===option.value),onclick:()=>{
+      slots.append(...matches.map(option=>el('button',{type:'button',class:'escolha business-time','aria-pressed':String(slot.value===option.value),onclick:()=>{
         slot.value=option.value;slot.dispatchEvent(new Event('change'));
       }},option.textContent)));
     }

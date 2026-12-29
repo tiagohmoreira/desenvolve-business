@@ -144,3 +144,28 @@ html[data-business-design] .food-progresso li.business-food-done::before {conten
 html[data-business-design] .business-edit-logo {font-size:.8rem;color:#e2b974;white-space:nowrap;}
 html[data-business-design] .business-company-brand {flex-wrap:wrap;}
 html[data-business-design] header .marca {font:400 10px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;color:#b8afa3;}
+
+/* Datas compactas e horários sem quebra em telas pequenas. */
+html[data-business-design] .datas-visuais {
+ grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:.5rem;max-height:300px;
+}
+html[data-business-design] .dia-visual {
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;
+ min-width:0;min-height:98px;padding:.65rem .3rem;border-radius:.85rem;
+}
+html[data-business-design] .dia-visual :is(small,strong) {
+ display:block;color:inherit;white-space:nowrap;word-break:normal;overflow-wrap:normal;line-height:1.2;
+}
+html[data-business-design] .dia-visual .business-day-week,
+html[data-business-design] .dia-visual .business-day-month {font-size:.75rem;font-weight:500;}
+html[data-business-design] .dia-visual .business-day-number {font:750 1.65rem/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;}
+html[data-business-design] .business-times {
+ display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:.5rem;
+}
+html[data-business-design] .business-times > .business-time {
+ display:flex;align-items:center;justify-content:center;text-align:center;
+ min-width:0;min-height:42px;padding:.55rem .35rem;border-radius:.7rem;
+ font:600 .9rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ font-variant-numeric:tabular-nums;white-space:nowrap;word-break:normal;overflow-wrap:normal;letter-spacing:0;
+}
+html[data-business-design] .business-times > p {grid-column:1/-1;}

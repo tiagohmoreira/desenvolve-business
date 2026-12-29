@@ -1,4 +1,4 @@
-import { guidedBooking, dayLabel } from '../core/agendamento-guiado.js?v=20261229-refino';
+import { guidedBooking, dayLabel, dayCardContent } from '../core/agendamento-guiado.js?v=20261229-cartoes';
 import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { returnConsent, attendanceConfirmation, waitingList } from '../core/cliente-retorno.js?v=20261212-beneficios';
 import { db } from './supabase.js';
@@ -122,7 +122,7 @@ async function open() {
   const slot = select('horario', [['', 'Carregando horários…']]);
   const availability = el('p', { role: 'status' });
   const dates = el('div', {class:'datas-visuais'});
-  const slots = el('div', {class:'horarios-visuais'});
+  const slots = el('div', {class:'horarios-visuais business-times'});
   const total = el('div', {class:'total-reserva', role:'status'});
   const payment = select('forma_pagamento', []);
   payment.required = true;
@@ -168,7 +168,7 @@ async function open() {
   }
   for(let i=0;i<=60;i++){
     const d=new Date(Date.now()+i*86400000), key=dateKey(d);
-    const b=el('button',{type:'button',class:'escolha dia-visual','data-date':key,onclick:()=>{day.value=key;day.dispatchEvent(new Event('change'));}},el('span',{},dayLabel(key)));
+    const b=el('button',{type:'button',class:'escolha dia-visual','data-date':key,'aria-label':dayLabel(key),onclick:()=>{day.value=key;day.dispatchEvent(new Event('change'));}},...dayCardContent(key));
     dates.append(b);
   }
   for(const c of [service,person,day,slot]) c.hidden=true;
