@@ -1,3 +1,4 @@
+import { locationControls, locationValues } from '../core/localizacao.js?v=20261231-final';
 import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { db } from '../core/supabase.js?v=melhorias-20261206';
@@ -99,6 +100,7 @@ async function companyPanel(container, company) {
 
   function profileControls() {
     return [
+      ...locationControls(profile),
       field('Nome', input('nome', { value: company.nome, required: true, minlength: 2, maxlength: 150 })),
       field('WhatsApp com DDI e DDD', input('whatsapp', { value: profile.whatsapp, type: 'tel', placeholder: '5511999999999' })),
       field('Chave Pix da barbearia', input('pix', {
@@ -119,6 +121,7 @@ async function companyPanel(container, company) {
   }
 
   const branding = section('Identidade e pagamentos', form('Salvar perfil', profileControls(), async (data, node) => {
+    const local = locationValues(data);
     const phone = digits(data.whatsapp);
     if (phone && !/^[1-9]\d{9,14}$/.test(phone)) throw new Error('Informe o WhatsApp com DDI e DDD.');
     const photos = profile.fotos.filter((_, index) => !data['remover_' + index]);
@@ -132,7 +135,7 @@ async function companyPanel(container, company) {
     }
     const logo = newLogo ? await db.upload(company.id, newLogo) : data.remover_logo ? null : profile.logo;
     for (const file of uploads) photos.push(await db.upload(company.id, file));
-    await db.mutate('barber_perfis', 'PATCH', tenant, { whatsapp: phone, pix: data.pix.trim(), logo, fotos: photos });
+    await db.mutate('barber_perfis', 'PATCH', tenant, { ...local, whatsapp: phone, pix: data.pix.trim(), logo, fotos: photos });
     if (data.nome.trim() !== company.nome) await db.mutate('empresas', 'PATCH', { id: 'eq.' + company.id }, { nome: data.nome.trim() });
     await render();
     notify('Perfil salvo.');
@@ -331,4 +334,5 @@ async function companyPanel(container, company) {
 }
 
 access('Painel da barbearia', render, true);
+
 

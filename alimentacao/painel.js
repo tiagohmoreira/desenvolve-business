@@ -1,3 +1,4 @@
+import { locationControls, locationValues } from '../core/localizacao.js?v=20261231-final';
 import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { deliveryShare } from './rastreio.js?v=20261212-beneficios';
 import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
@@ -315,6 +316,7 @@ async function companyPanel(container, company, version) {
     ], data => save('food_adicionais', { nome: data.nome.trim(), preco: Number(data.preco), ativo: !!data.ativo }, extra.id))));
   const settings = section('Identidade, entrega e pagamentos',
     form('Salvar configurações', [
+      ...locationControls(profile),
       field('Nome do estabelecimento', input('nome', { value: company.nome, required: true, minlength: 2, maxlength: 150 })),
       imageControl('Logomarca (até 3 MB)', 'logo'),
       profile.logo ? field('Remover logomarca', input('remover_logo', { type: 'checkbox' })) : null,
@@ -329,9 +331,10 @@ async function companyPanel(container, company, version) {
     ], async (data, node) => {
       const phone = digits(data.whatsapp);
       if (phone && !/^[1-9][0-9]{9,14}$/.test(phone)) throw new Error('Informe o WhatsApp com DDI e DDD.');
+      const local = locationValues(data);
       const image = await upload(node.elements.logo.files[0], company.id);
       await db.mutate('food_perfis', 'PATCH', tenant, {
-        whatsapp: phone, pix: data.pix.trim(), taxa_entrega: Number(data.taxa_entrega),
+        ...local, whatsapp: phone, pix: data.pix.trim(), taxa_entrega: Number(data.taxa_entrega),
         entrega: !!data.entrega, retirada: !!data.retirada, pagamento_local: !!data.pagamento_local, aberto: !!data.aberto,
         logo: image || (data.remover_logo ? null : profile.logo),
       });
@@ -347,4 +350,5 @@ async function companyPanel(container, company, version) {
   if (version === screenVersion) timer = setInterval(() => { if (db.session && !document.hidden) run(async () => { await refreshOrders(); if (management && version === screenVersion) await management.refresh(); }); }, 10000);
 }
 access('Painel de alimentação', render, true);
+
 

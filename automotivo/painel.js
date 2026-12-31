@@ -1,3 +1,4 @@
+import { locationControls, locationValues } from '../core/localizacao.js?v=20261231-final';
 import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { growthPanel } from '../core/crescimento.js?v=20261212-beneficios';
 import { reaisInput, priceBlock } from './precos.js?v=precos-20261209';
@@ -87,7 +88,7 @@ function vehicleForm(company, row, render, rentalEnabled=false) {
 async function render(){
  previewURLs.forEach(url=>URL.revokeObjectURL(url));previewURLs=[];
  const [companies,profiles]=await Promise.all([
-  db.list('empresas',{select:'id,nome',segmento:'eq.automotivo',order:'nome'}),db.list('auto_perfis',{select:'empresa_id,slug,whatsapp,cidade,logo,locacao_texto,locacao_texto_versao'}),
+  db.list('empresas',{select:'id,nome',segmento:'eq.automotivo',order:'nome'}),db.list('auto_perfis',{select:'empresa_id,slug,whatsapp,cidade,logo,locacao_texto,locacao_texto_versao,endereco,latitude,longitude'}),
  ]);
  const owned=companies.filter(c=>profiles.some(p=>p.empresa_id===c.id));
  const company=owned.find(c=>c.id===selectedCompany)||owned[0];selectedCompany=company?.id;
@@ -122,18 +123,20 @@ async function render(){
    !active?el('p',{},'Você pode cadastrar o estoque. A vitrine só fica disponível após a ativação da assinatura pela administração.'):null));
   const photo=input('logo',{type:'file',accept:imageTypes.join(',')});
   root.append(el('details',{id:'identidade'},el('summary',{},'Dados e identidade da loja'),form('Salvar dados',[
+   ...locationControls(profile),
    text('Nome da loja','nome',company.nome,{required:true,minlength:2,maxlength:150}),
    text('WhatsApp com DDI e DDD','whatsapp',profile.whatsapp,{type:'tel',placeholder:'5514999999999'}),
    text('Cidade e estado','cidade',profile.cidade,{maxlength:100}),field('Logomarca (até 2 MB)',photo),
    profile.logo?field('Remover logomarca',input('remover_logo',{type:'checkbox'})):null,
   ],async data=>{
    const phone=digits(data.whatsapp);if(phone&&!/^[1-9]\d{9,14}$/.test(phone))throw new Error('Confira o WhatsApp com DDI e DDD.');
+   const local=locationValues(data);
    const file=photo.files[0];if(file)validatePhotos([file]);
    let uploaded=null,saved=false;
    try{
     if(file)uploaded=await db.upload(company.id,file);
     const logo=uploaded||(data.remover_logo?null:profile.logo);
-    await db.mutate('auto_perfis','PATCH',tenant,{whatsapp:phone,cidade:data.cidade.trim(),logo});saved=true;
+    await db.mutate('auto_perfis','PATCH',tenant,{...local,whatsapp:phone,cidade:data.cidade.trim(),logo});saved=true;
     if(company.nome!==data.nome.trim())await db.mutate('empresas','PATCH',{id:'eq.'+company.id},{nome:data.nome.trim()});
     if(profile.logo&&logo!==profile.logo)await db.removeMedia([profile.logo]).catch(()=>{});
     await render();notify('Dados da loja salvos.');
@@ -193,4 +196,5 @@ async function render(){
  app.querySelector('#automotivo-panel')?.remove();app.append(root);
 }
 access('Painel da loja de veículos',render,true);
+
 

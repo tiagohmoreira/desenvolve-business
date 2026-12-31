@@ -1,10 +1,12 @@
+import { clientActions } from '../core/cliente-acoes.js?v=20261231-final';
+import { mapAction } from '../core/localizacao.js?v=20261231-final';
 import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { priceBlock } from './precos.js?v=precos-20261209';
 import { db } from './supabase.js?v=20261208-rental';
 import { app, button, currency, digits, el, field, form, input, notify, run, section, select, whatsapp } from '../core/ui.js';
 import { equipment, fuels, transmissions, carName, carPrice, saleActive, rentalActive } from './modelo.js?v=precos-20261209';
 import { carousel } from './galeria.js?v=20261208-rental';
-import { rentalRequest, proposalView } from './locacao.js?v=20261208-rental';
+import { rentalRequest, proposalView } from './locacao.js?v=20261231-final';
 const params=new URLSearchParams(location.search),slug=params.get('loja'),vehicleId=params.get('veiculo'),proposalCode=params.get('proposta');
 let previous='',search='',sort='recentes',loading=false;
 const km=value=>new Intl.NumberFormat('pt-BR').format(value)+' km';
@@ -29,7 +31,7 @@ function draw(shop){
  companyHeader('automotivo', shop, db.media(shop.logo));
  document.title=shop.nome+' | Veículos';
  const heading=el('div',{class:'vitrine-cabecalho loja-resumo'},shop.logo?el('img',{class:'logo',src:db.media(shop.logo),alt:'Logo de '+shop.nome}):null,
-  el('div',{},el('h1',{},shop.nome),el('p',{},shop.cidade||'Encontre seu próximo carro'),whatsapp(shop.whatsapp,'Olá! Gostaria de saber mais sobre os veículos.','Fale com a loja')));
+  el('div',{},el('h1',{},shop.nome),el('p',{},shop.cidade||'Encontre seu próximo carro'),clientActions(null,shop.whatsapp,'Olá! Gostaria de saber mais sobre os veículos.'),mapAction(shop)));
  app.replaceChildren(heading);
  if(vehicleId){
   const car=shop.veiculos.find(row=>row.id===vehicleId);
@@ -82,4 +84,5 @@ if(proposalCode){
  setInterval(()=>{if(!document.hidden)refresh().catch(()=>notify('Não foi possível atualizar o estoque. Recarregue antes de consultar um veículo.',true));},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)run(refresh);});
 }
+
 

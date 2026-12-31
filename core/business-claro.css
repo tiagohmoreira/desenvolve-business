@@ -169,3 +169,34 @@ html[data-business-design] .business-times > .business-time {
  font-variant-numeric:tabular-nums;white-space:nowrap;word-break:normal;overflow-wrap:normal;letter-spacing:0;
 }
 html[data-business-design] .business-times > p {grid-column:1/-1;}
+
+/* Atalhos e confirmação compartilhados pelos quatro segmentos. */
+html[data-business-design="claro"] .business-client-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
+html[data-business-design="claro"] .business-client-button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;padding:.65rem .9rem;border:1px solid #ad813d;border-radius:.85rem;background:#f9eedc;color:#37280f;text-decoration:none;font:600 .88rem/1.25 system-ui,sans-serif;box-shadow:0 2px 0 #ad813d26;white-space:nowrap}
+html[data-business-design="claro"] .business-client-button:hover{background:#f0ddba;transform:translateY(-1px)}
+html[data-business-design="claro"] .business-client-button:active{transform:translateY(1px);box-shadow:none}
+html[data-business-design="claro"] .business-client-button:focus-visible,html[data-business-design="claro"] .business-confirm-action:focus-visible{outline:3px solid #97712d;outline-offset:3px}
+html[data-business-design="claro"] .business-client-button svg,html[data-business-design="claro"] .business-confirm-action svg{width:22px;height:22px;flex-shrink:0}
+html[data-business-design="claro"] .business-confirmation{margin:1.25rem 0;max-width:760px}
+html[data-business-design="claro"] .business-confirm-heading{display:flex;gap:1rem;align-items:center;margin-bottom:1.25rem}
+html[data-business-design="claro"] .business-confirm-heading .business-final-check{margin:0;flex-shrink:0}
+html[data-business-design="claro"] .business-confirm-card{background:#fff;border:1px solid #e5dfd6;border-radius:1.35rem;overflow:hidden}
+html[data-business-design="claro"] .business-confirm-details{display:flex;flex-direction:column;gap:.65rem;padding:1.4rem}
+html[data-business-design="claro"] .business-confirm-details p{margin:0}
+html[data-business-design="claro"] .business-confirm-weekday{text-transform:uppercase;letter-spacing:.1em;color:#6d665f}
+html[data-business-design="claro"] .business-confirm-date{font:700 clamp(1.7rem,7vw,2.8rem)/1.15 'Barlow Condensed',sans-serif;white-space:nowrap}
+html[data-business-design="claro"] .business-confirm-row{display:flex;justify-content:space-between;gap:1rem;padding:1.2rem 1.4rem;border-top:1px solid #e5dfd6}
+html[data-business-design="claro"] .business-confirm-row>span{color:#6d665f}
+html[data-business-design="claro"] .business-confirm-row>strong{text-align:right;overflow-wrap:anywhere;max-width:75%}
+html[data-business-design="claro"] .business-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin-top:1rem}
+html[data-business-design="claro"] .business-confirm-action{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.6rem;text-align:left;background:white;color:#191612;border:1px solid #e5dfd6;border-radius:1.2rem;padding:1.2rem;min-height:135px;text-decoration:none;box-shadow:none;font:inherit;white-space:normal}
+html[data-business-design="claro"] .business-confirm-action svg{width:34px;height:34px;padding:.5rem;box-sizing:content-box;background:#f1e9dd;border-radius:.7rem}
+html[data-business-design="claro"] .business-confirm-action small{color:#6d665f;font:.8rem/1.4 system-ui,sans-serif}
+html[data-business-design="claro"] .business-date-navigation{display:flex;justify-content:space-between;gap:.75rem;margin:.7rem 0}
+html[data-business-design="claro"] .business-date-navigation button{font:.85rem/1.2 system-ui,sans-serif;min-height:44px;padding:.6rem .8rem}
+html[data-business-design="claro"] .business-date-range{display:block;margin:.5rem 0;font-weight:600;text-transform:capitalize}
+html[data-business-design="claro"] .business-rental-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));max-height:none}
+html[data-business-design="claro"] .business-map-dialog{background:#faf7f2;color:#191612;border:1px solid #e5dfd6;border-radius:1.3rem;padding:1.4rem;width:min(420px,calc(100% - 2rem));box-sizing:border-box;max-height:85vh;overflow:auto}
+html[data-business-design="claro"] .business-map-dialog::backdrop{background:#19161299}
+html[data-business-design="claro"] .business-map-options{display:grid;gap:.8rem;margin:1.2rem 0}
+@media(max-width:360px){html[data-business-design="claro"] .business-confirm-actions{grid-template-columns:1fr}}

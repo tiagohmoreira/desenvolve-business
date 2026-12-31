@@ -76,3 +76,4 @@ export function whatsapp(phone, text, label) {
     ? el('a', { href: 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text), target: '_blank', rel: 'noopener' }, label)
     : null;
 }
+

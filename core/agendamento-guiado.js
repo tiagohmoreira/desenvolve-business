@@ -108,3 +108,4 @@ export function guidedBooking(form, {service, person, day, slot, slots, availabi
   show(0);sync();renderTimes();
   return {sync,renderTimes};
 }
+

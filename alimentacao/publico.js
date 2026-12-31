@@ -1,3 +1,5 @@
+import { clientActions } from '../core/cliente-acoes.js?v=20261231-final';
+import { mapAction } from '../core/localizacao.js?v=20261231-final';
 import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { repeatLines } from './recompra.js?v=20261212-beneficios';
 import { returnConsent } from '../core/cliente-retorno.js?v=20261212-beneficios';
@@ -126,7 +128,7 @@ async function open() {
     el('div', { class: 'painel-identidade' },
       el('div', { class: 'painel-empresa' }, logo ? el('img', { src: logo, alt: shop.nome, class: 'logo' }) : null,
         el('div', {}, el('h1', {}, shop.nome), el('p', {}, modeConfig.label), el('p', {}, shop.aberto ? 'Aberto para pedidos' : 'Fechado para novos pedidos'))),
-      whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre o cardápio.', 'Falar com o estabelecimento')));
+      clientActions(null,shop.whatsapp,'Olá! Gostaria de saber mais sobre o cardápio.'),mapAction(shop)));
   const menu = section('Cardápio');
   menu.classList.add('food-sequencia');
   const basket = section('Seu pedido');
@@ -389,4 +391,5 @@ run(open).then(ok => {
       button('Tentar novamente', () => location.reload(), 'secundario')));
   }
 });
+
 

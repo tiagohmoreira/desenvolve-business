@@ -1,3 +1,4 @@
+import { dateCards } from '../core/datas-cartoes.js?v=20261231-final';
 import { el, field, input, form, dateKey, currency, digits, section, button, run, whatsapp } from '../core/ui.js';
 import { db } from './supabase.js?v=20261208-rental';
 import { createRentalAddress } from './endereco.js?v=20261208-rental';
@@ -28,7 +29,7 @@ export function rentalRequest(shop,car,title){
  const code=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
  let node;
  node=form('Enviar simulação à loja',[
-  el('p',{},currency(car.diaria)+' por diária'),field('Data de retirada',day),field('Quantidade de diárias',days),total,
+  el('p',{},currency(car.diaria)+' por diária'),dateCards(day),field('Data de retirada',day),field('Quantidade de diárias',days),total,
   field('Nome completo',input('cliente',{required:true,minlength:2,maxlength:100,autocomplete:'name'})),
   field('WhatsApp com DDI e DDD',input('telefone',{type:'tel',required:true,autocomplete:'tel',placeholder:'5514999999999'})),
   el('h3',{},'Endereço do cliente'),address.node,
@@ -39,3 +40,4 @@ export function rentalRequest(shop,car,title){
  });
  return node;
 }
+

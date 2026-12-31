@@ -1,3 +1,5 @@
+import { clientActions } from '../core/cliente-acoes.js?v=20261231-final';
+import { bookingSummary } from '../core/confirmacao.js?v=20261231-final';
 import { guidedBooking, dayLabel, dayCardContent } from '../core/agendamento-guiado.js?v=20261229-cartoes';
 import { companyHeader, logoPreview } from '../core/identidade.js?v=20261229-refino';
 import { returnConsent, attendanceConfirmation, waitingList } from '../core/cliente-retorno.js?v=20261212-beneficios';
@@ -106,8 +108,8 @@ async function open() {
   document.title = shop.nome + ' | Agendamento';
   app.replaceChildren(el('div', { class: 'hero' }, image(shop.logo, 'Logotipo de ' + shop.nome, 'logo'),
     el('h1', {}, shop.nome),
-    el('a', { href: '?loja=' + encodeURIComponent(slug) + '&historico' }, 'Meus atendimentos'),
-    whatsapp(shop.whatsapp, 'Olá! Gostaria de saber mais sobre os atendimentos.', 'Fale com a clinica no WhatsApp')));
+    clientActions('?loja=' + encodeURIComponent(slug) + '&historico', shop.whatsapp,
+      'Olá! Gostaria de saber mais sobre os atendimentos.')));
   if (shop.fotos.length) app.append(el('div', { class: 'galeria' },
     shop.fotos.map(path => image(path, 'Foto da clinica ' + shop.nome))));
   if (!shop.profissionais.length || !shop.servicos.length) {
@@ -239,10 +241,9 @@ async function open() {
         clearInterval(timer);
         generation++;
         booking.replaceWith(section('Tá marcado',
-          el('span', {class:'business-final-check', 'aria-label':'Agendamento confirmado'}, '✓'),
-          el('p', {}, shop.servicos.find(row=>row.id===data.servico)?.nome + ' · com ' + shop.profissionais.find(row=>row.id===data.profissional)?.nome),
-          el('p', {}, 'Para ' + data.nome),
-          el('p', {}, dateTime(reservation.inicio) + ' · ' + currency(reservation.preco)),
+          bookingSummary({reservation, company:shop,
+            service:shop.servicos.find(row=>row.id===data.servico),
+            professional:shop.profissionais.find(row=>row.id===data.profissional)?.nome || '',customer:data.nome}),
           el('p', {}, 'Código da reserva: ' + reservation.id),
           reservation.codigo_gestao ? attendanceConfirmation(db, 'clinica', reservation.codigo_gestao) : null,
           reservation.codigo_gestao ? returnConsent(db, 'clinica', reservation.codigo_gestao) : null,
@@ -291,4 +292,5 @@ run(open).then(ok => {
     app.replaceChildren(section('Agenda temporariamente indisponível', button('Tentar novamente', () => location.reload())));
   }
 });
+
 
