@@ -48,7 +48,7 @@ export function mapAction(company) {
       el('p',{},company.endereco || company.nome),
       el('div',{class:'business-map-options'},
         ...[['Waze',waze.href],['Google Maps',href],['Mapas do iPhone',apple]].map(([label,url])=>
-          actionLink(label,'pin',{href:url,target:'_blank',rel:'noopener',onclick:()=>dialog.close()}))),close);
+          actionLink(label,'pin',{href:url,target:'_blank',rel:'noopener',onclick:()=>setTimeout(()=>dialog.close(),0)}))),close);
     dialog.addEventListener('close',()=>{dialog.remove();opener.focus();},{once:true});
     dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();}});
     document.body.append(dialog);dialog.showModal();
