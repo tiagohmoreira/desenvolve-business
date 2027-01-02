@@ -51,3 +51,14 @@ html[data-business-design] .fitness-training-card.em-andamento{border:2px solid 
 .fitness-training-card.em-andamento .fitness-card-badge{background:#d5f78c;color:#305019}
 .fitness-training-card.sem-treino{background:#fdfcf9;box-shadow:none}
 @media(max-width:560px){html[data-business-design] .fitness-student-week{grid-template-columns:minmax(0,1fr)}html[data-business-design] .fitness-training-card{min-height:310px}}
+.fitness-developed{font:400 10px/1.5 system-ui,sans-serif;color:#81786c;letter-spacing:0;text-align:right;margin:.2rem 0 1.2rem}
+html[data-business-design] .fitness-student-identity{padding:1.4rem 0;background:transparent;border:0;box-shadow:none}
+.fitness-student-identity>small{font-size:.72rem;letter-spacing:.13em;color:#6d665f;font-weight:650}
+html[data-business-design] .fitness-student-identity h1{font-size:clamp(2.2rem,8vw,3.4rem);margin:.4rem 0 .6rem}
+.fitness-student-identity p{color:#6d665f;margin:0}
+.fitness-student-identity p strong{color:#191612}
+html[data-business-design] .fitness-training-card.concluido{border:1px solid #9bbf4e;background:linear-gradient(145deg,#fff,#f5fae9)}
+.fitness-training-card.concluido .fitness-card-badge{display:inline-flex;align-items:center;gap:.4rem;background:#e9f5d3;color:#305019}
+.fitness-done-check{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;flex-shrink:0;border-radius:50%;background:#d5f78c;color:#305019;font-size:1rem;font-weight:800}
+.fitness-done-duration{font-variant-numeric:tabular-nums;color:#305019!important}
+.fitness-clock-caption{font-size:.85rem;color:#6d665f;margin-bottom:.2rem}

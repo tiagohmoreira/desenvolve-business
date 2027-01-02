@@ -1,4 +1,4 @@
-import {trainingCards} from './cartoes.js?v=20270102-cartoes-aluno';
+import {trainingCards,studentIdentity} from './cartoes.js?v=20270102-identidade';
 import {db} from '../core/supabase.js?v=melhorias-20261206';
 import {access} from './acesso.js?v=20270102-status';
 import {app,el,section,button,field,input,notify,run,dateTime} from '../core/ui.js';
@@ -9,12 +9,13 @@ async function render(){
  if(version!==generation)return;
  const list=students.filter(x=>!wanted||x.slug===wanted);
  app.querySelector('#fitness-student')?.remove();const root=el('div',{id:'fitness-student',class:'hero'});app.append(root);
- root.append(el('h1',{},'Fitness · Meus treinos'));
+ root.append(el('p',{class:'fitness-developed'},'Sistema desenvolvido pela Desenvolve Business'));
+ if(!list.length)root.append(el('h1',{},'Meus treinos'));
  if(!list.length)root.append(section('Seu acesso',el('p',{},'Acesso aos treinos indisponível para esta conta. Fale com seu profissional para conferir sua liberação. Confira também se você entrou com o e-mail cadastrado por ele.')));
  const timers=[];
  for(const student of list){
   const open=student.sessoes.find(x=>x.status!=='concluido');
-  root.append(section(student.empresa,el('p',{},student.nome)));
+  root.append(studentIdentity(student));
   const week=trainingCards(student,dia=>run(async()=>{await db.rpc('fitness_sessao',{p_aluno:student.id,p_acao:'iniciar',p_dia:dia});await render();document.querySelector('.fitness-clock')?.scrollIntoView({block:'center',behavior:'smooth'});}));
   root.append(section('Minha semana',week));
   if(open){
@@ -41,7 +42,7 @@ async function render(){
      el('div',{},el('h3',{},x.nome),el('p',{},x.series+' séries · '+x.repeticoes+' · descanso '+x.descanso+' s'),
       x.observacao?el('p',{},x.observacao):null,field('Carga utilizada',load),field('Exercício concluído',check))));
    });
-   root.append(section(days[current.dia]+' · '+current.treino.grupo,timer,status,actions,exercises));
+   root.append(section(days[current.dia]+' · '+current.treino.grupo,el('p',{class:'fitness-clock-caption'},'Tempo de treino · horas : minutos : segundos'),timer,status,actions,exercises));
   }
   root.append(section('Minhas aulas',...(student.aulas||[]).map(a=>el('p',{},dateTime(a.inicio)+' · '+a.minutos+' min · '+a.status)),student.renova_em?el('p',{},'Renovação: '+student.renova_em.split('-').reverse().join('/')):null));
   const history=student.sessoes.filter(x=>x.status==='concluido');

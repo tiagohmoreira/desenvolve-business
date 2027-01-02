@@ -54,13 +54,13 @@ if(mode==='owner'){
 }else if(blocked){
  assert(document.body.textContent.includes('Fale com seu profissional'));assert(!document.body.textContent.includes('assinatura'));assert(!document.body.textContent.includes('ativação pela Desenvolve'));
 }else{
- assert(document.querySelector('.fitness-clock'));
+ assert(document.querySelector('.fitness-clock'));assert.equal(document.querySelector('.fitness-student-identity h1').textContent,'Aluno teste');assert(document.querySelector('.fitness-student-identity').textContent.includes('Profissional: Academia teste'));assert(document.querySelector('.fitness-developed').textContent.includes('Sistema desenvolvido pela Desenvolve Business'));
  assert.equal(document.querySelectorAll('.fitness-exercise').length,1);
  assert(document.body.textContent.includes('Finalizar treino'));
  assert(document.body.textContent.includes('Carga utilizada'));
  [...document.querySelectorAll('button')].find(b=>b.textContent==='Pausar').click();await new Promise(r=>setTimeout(r,40));assert(document.body.textContent.includes('Continuar'));
  [...document.querySelectorAll('button')].find(b=>b.textContent==='Continuar').click();await new Promise(r=>setTimeout(r,40));assert(document.body.textContent.includes('Pausar'));
- [...document.querySelectorAll('button')].find(b=>b.textContent==='Finalizar treino').click();await new Promise(r=>setTimeout(r,40));assert(!document.querySelector('.fitness-clock'));assert(document.body.textContent.includes('Meu histórico'));
+ [...document.querySelectorAll('button')].find(b=>b.textContent==='Finalizar treino').click();await new Promise(r=>setTimeout(r,40));assert(!document.querySelector('.fitness-clock'));assert(document.body.textContent.includes('Meu histórico'));assert(document.querySelector('.fitness-done-check'),'Finalizing adds a check on the day card');
 }
 if(mode==='owner'){const f=document.querySelector('.fitness-day-editor:not([hidden]) form');f.checkValidity();await new Promise(r=>setTimeout(r,10));assert(f.querySelector('[aria-invalid=true]'));assert(!f.querySelector('.fitness-form-error').hidden);assert(f.querySelector('.fitness-form-error').textContent.includes('Nome do exercício (obrigatório)'));}
 console.log('PASS: '+mode+' DOM integration, seven days, private data rendering and expected controls.');
