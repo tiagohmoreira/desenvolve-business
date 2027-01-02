@@ -1,3 +1,4 @@
+import {exercisePicture,setExercisePicture} from './ilustracoes.js?v=20270102-ilustracoes';
 import {field,form} from './formularios.js?v=20270102-status';
 import {db} from '../core/supabase.js?v=melhorias-20261206';
 import {access} from './acesso.js?v=20270102-status';
@@ -62,21 +63,24 @@ async function render(){
     const draft=drafts.get(key)||{group:plan?.grupo||'',exercises:[...(plan?.exercicios||[])],dirty:false};
     const card=el('section',{class:'fitness-day-editor',hidden:true,'aria-label':'Editar treino de '+days[dia]},el('h3',{},'Treino de '+days[dia]));
     const dayButton=button('',()=>chooseDay(dia),'secundario fitness-day-button');
-    dayButton.append(el('strong',{},days[dia]),el('small',{},plan?.grupo||'Descanso / sem treino'));
+    const dayGroup=el('small',{},plan?.grupo||'Sem treino cadastrado');
+    const dayState=el('span',{class:'fitness-professional-state'});
+    const updateDayState=()=>{const state=draft.dirty?'rascunho':plan?.exercicios.length?'disponivel':plan?.grupo?.trim().toLocaleLowerCase('pt-BR')==='descanso'?'descanso':'pendente';dayButton.dataset.state=state;dayState.textContent=state==='rascunho'?'Alterações não salvas':state==='disponivel'?'Treino disponível':state==='descanso'?'Descanso':'Aguardando treino';};
+    updateDayState();dayButton.append(el('strong',{},days[dia]),dayGroup,dayState);
     navigation.append(dayButton);dayViews.push({day:dia,card,button:dayButton});
     const rows=el('div',{class:'fitness-day-exercise-list'}), group=input('grupo',{value:draft.group,required:true,maxlength:120,minlength:2,placeholder:'Ex.: Treino A · membros superiores'});let exercises=draft.exercises;
     const savedStatus=el('p',{class:'fitness-save-status',role:'status'},draft.dirty?'Alterações ainda não salvas.':plan?'Treino salvo.':'Este dia ainda não tem treino salvo.');
-    const markDirty=()=>{savedStatus.textContent='Alterações ainda não salvas. Clique em Salvar treino de '+days[dia]+'.';draft.dirty=true;draft.group=group.value;draft.exercises=exercises;drafts.set(key,draft);};
+    const markDirty=()=>{savedStatus.textContent='Alterações ainda não salvas. Clique em Salvar treino de '+days[dia]+'.';draft.dirty=true;draft.group=group.value;draft.exercises=exercises;drafts.set(key,draft);dayGroup.textContent=draft.group||'Sem nome';updateDayState();};
     group.addEventListener('input',markDirty);
-    const paint=()=>rows.replaceChildren(...exercises.map((x,i)=>el('div',{class:'fitness-exercise-row'},el('img',{src:'exercicios/'+x.imagem+'.svg',alt:illustrations[x.imagem],loading:'lazy'}),el('p',{},x.nome+' · '+x.series+' séries · '+x.repeticoes+' · descanso '+x.descanso+' s'),button('Remover',()=>{exercises.splice(i,1);markDirty();paint()},'secundario'))));paint();
+    const paint=()=>rows.replaceChildren(...exercises.map((x,i)=>el('div',{class:'fitness-exercise-row'},exercisePicture(x.imagem),el('p',{},x.nome+' · '+x.series+' séries · '+x.repeticoes+' · descanso '+x.descanso+' s'),button('Remover',()=>{exercises.splice(i,1);markDirty();paint()},'secundario'))));paint();
     const editor=form('Adicionar à lista de exercícios',[
      field('Nome do exercício',input('nome',{required:true,minlength:2,maxlength:120})),field('Ilustração de referência',select('imagem',Object.entries(illustrations))),
      field('Séries',input('series',{type:'number',min:1,max:99,value:3,required:true})),field('Repetições ou duração',input('repeticoes',{required:true,maxlength:40,placeholder:'Ex.: 12 ou 30 segundos'})),
      field('Descanso (segundos)',input('descanso',{type:'number',min:0,max:9999,value:60,required:true})),field('Orientações do profissional',input('observacao',{maxlength:500}))
-    ],async(data,node)=>{if(exercises.length>=40)throw Error('Limite de 40 exercícios por dia.');exercises.push(validateExercise(data));markDirty();paint();node.reset();preview.src='exercicios/'+node.elements.imagem.value+'.svg';notify('Exercício adicionado à lista de '+days[dia]+'. Clique em Salvar treino de '+days[dia]+' para gravar.');});
+    ],async(data,node)=>{if(exercises.length>=40)throw Error('Limite de 40 exercícios por dia.');exercises.push(validateExercise(data));markDirty();paint();node.reset();setExercisePicture(preview,node.elements.imagem.value);notify('Exercício adicionado à lista de '+days[dia]+'. Clique em Salvar treino de '+days[dia]+' para gravar.');});
     editor.className='fitness-exercise-form';
-    const preview=el('img',{class:'fitness-illustration-preview',src:'exercicios/'+editor.elements.imagem.value+'.svg',alt:'Prévia da ilustração do exercício'});
-    editor.elements.imagem.addEventListener('change',()=>{preview.src='exercicios/'+editor.elements.imagem.value+'.svg';});
+    const preview=exercisePicture(editor.elements.imagem.value,'fitness-illustration-preview');
+    editor.elements.imagem.addEventListener('change',()=>{setExercisePicture(preview,editor.elements.imagem.value);});
     editor.elements.imagem.parentElement.append(preview);
     const saveButton=button('Salvar treino de '+days[dia],()=>run(async()=>{if(!group.reportValidity())return;
      const pending=editor.elements.nome.value.trim()||editor.elements.repeticoes.value.trim()||editor.elements.observacao.value.trim();

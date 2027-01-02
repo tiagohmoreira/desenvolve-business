@@ -16,7 +16,7 @@
 .fitness-day-navigation{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));align-items:stretch}
 html[data-business-design] .fitness-day-button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.35rem;text-align:left;min-height:82px;width:100%;padding:.9rem;white-space:normal;overflow-wrap:anywhere}
 html[data-business-design] .fitness-day-button small{font-size:.8rem;line-height:1.35;font-weight:400;color:inherit}
-html[data-business-design] .fitness-day-button[aria-pressed=true]{background:#191612;border-color:#191612;color:#fff}
+html[data-business-design] .fitness-day-button[aria-pressed=true]{outline:3px solid #392c17;outline-offset:3px}
 html[data-business-design] .fitness-day-editor{width:100%;min-width:0;margin:1.2rem 0 0;padding:1.35rem;border:1px solid #e5dfd6;border-radius:1.2rem;background:#fff}
 .fitness-day-editor[hidden]{display:none!important}
 .fitness-exercise-form{display:grid;grid-template-columns:minmax(0,1fr);gap:1.1rem;padding:1.2rem;border-radius:1rem;background:#faf7f2}
@@ -62,3 +62,18 @@ html[data-business-design] .fitness-training-card.concluido{border:1px solid #9b
 .fitness-done-check{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;flex-shrink:0;border-radius:50%;background:#d5f78c;color:#305019;font-size:1rem;font-weight:800}
 .fitness-done-duration{font-variant-numeric:tabular-nums;color:#305019!important}
 .fitness-clock-caption{font-size:.85rem;color:#6d665f;margin-bottom:.2rem}
+/* Estados fortes, acompanhados de texto nos dois painéis. */
+html[data-business-design] .fitness-day-button[data-state=disponivel],html[data-business-design] .fitness-training-card.disponivel{background:#e3b46b;border:2px solid #ad762b;color:#241a0c;box-shadow:0 4px 12px #76551f20}
+html[data-business-design] .fitness-day-button[data-state=pendente],html[data-business-design] .fitness-day-button[data-state=descanso],html[data-business-design] .fitness-training-card.sem-treino{background:#edece9;border:1px solid #c9c5bd;color:#5d5952;box-shadow:none}
+html[data-business-design] .fitness-day-button[data-state=rascunho]{background:#fff0cd;border:2px dashed #9d6b20;color:#5a3a11}
+.fitness-professional-state{display:block;font-size:.75rem;font-weight:750;line-height:1.4}
+html[data-business-design] .fitness-training-card.disponivel .fitness-card-description,html[data-business-design] .fitness-training-card.disponivel .fitness-card-bottom>span{color:#382b15}
+.fitness-training-card.disponivel .fitness-card-badge{background:#fff5df;color:#503510;border:1px solid #ad762b}
+.fitness-training-card.disponivel .fitness-card-art{background:#f8e4bd;color:#67451b}
+html[data-business-design] .fitness-training-card.disponivel .fitness-start-training{background:#241e15;color:white;border-color:#241e15;box-shadow:0 3px 0 #b67c2d}
+html[data-business-design] .fitness-training-card.concluido{border:2px solid #6c9631;background:#e7f3cb}
+html[data-business-design] .fitness-training-card.em-andamento{border:2px solid #688b20;background:#ddf1aa}
+.fitness-exercise-picture{display:block;flex-shrink:0;width:170px;height:170px;background-color:white;background-repeat:no-repeat;border-radius:.9rem;overflow:hidden}
+.fitness-exercise-row>.fitness-exercise-picture{width:95px;height:95px}
+.fitness-exercise-picture.fitness-illustration-preview{width:150px;height:150px;max-width:100%}
+@media(max-width:440px){.fitness-exercise>.fitness-exercise-picture{align-self:center;width:200px;height:200px;max-width:100%}}

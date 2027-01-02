@@ -1,3 +1,4 @@
+import {exercisePicture,setExercisePicture} from './ilustracoes.js?v=20270102-ilustracoes';
 import {trainingCards,studentIdentity} from './cartoes.js?v=20270102-identidade';
 import {db} from '../core/supabase.js?v=melhorias-20261206';
 import {access} from './acesso.js?v=20270102-status';
@@ -38,7 +39,7 @@ async function render(){
     const load=input('carga-'+i,{value:loads[i]||'',maxlength:40,placeholder:'Ex.: 10 kg',autocomplete:'off'});
     check.onchange=()=>{if(check.checked)completed.add(i);else completed.delete(i);run(()=>persist('salvar'));};
     load.onchange=()=>{loads[i]=load.value.trim();run(()=>persist('salvar'));};
-    exercises.append(el('article',{class:'fitness-exercise'},el('img',{src:'exercicios/'+x.imagem+'.svg',alt:'Ilustração: '+illustrations[x.imagem],loading:'lazy'}),
+    exercises.append(el('article',{class:'fitness-exercise'},exercisePicture(x.imagem),
      el('div',{},el('h3',{},x.nome),el('p',{},x.series+' séries · '+x.repeticoes+' · descanso '+x.descanso+' s'),
       x.observacao?el('p',{},x.observacao):null,field('Carga utilizada',load),field('Exercício concluído',check))));
    });
