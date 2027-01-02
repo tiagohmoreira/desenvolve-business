@@ -1,3 +1,4 @@
+import {trainingCards} from './cartoes.js?v=20270102-cartoes-aluno';
 import {db} from '../core/supabase.js?v=melhorias-20261206';
 import {access} from './acesso.js?v=20270102-status';
 import {app,el,section,button,field,input,notify,run,dateTime} from '../core/ui.js';
@@ -14,12 +15,7 @@ async function render(){
  for(const student of list){
   const open=student.sessoes.find(x=>x.status!=='concluido');
   root.append(section(student.empresa,el('p',{},student.nome)));
-  const week=el('div',{class:'fitness-week'});
-  for(const dia of [1,2,3,4,5,6,0]){
-   const t=student.treinos.find(x=>x.dia===dia);const available=t?.exercicios.length;
-   week.append(el('div',{class:'fitness-day'},el('h3',{},days[dia]),el('p',{},t?.grupo||'Descanso'),el('small',{},available?available+' exercícios':'Sem exercícios programados'),
-    available?button(open?(open.dia===dia?'Treino em andamento':'Conclua o treino em andamento'):'Iniciar treino',()=>run(async()=>{await db.rpc('fitness_sessao',{p_aluno:student.id,p_acao:'iniciar',p_dia:dia});await render();}),open?'secundario':undefined):null));
-  }
+  const week=trainingCards(student,dia=>run(async()=>{await db.rpc('fitness_sessao',{p_aluno:student.id,p_acao:'iniciar',p_dia:dia});await render();document.querySelector('.fitness-clock')?.scrollIntoView({block:'center',behavior:'smooth'});}));
   root.append(section('Minha semana',week));
   if(open){
    let current=open;const completed=new Set(open.concluidos);const loads={...open.cargas};let queue=Promise.resolve();

@@ -11,6 +11,7 @@ sessionStorage.setItem('desenvolve-business-barbearia',JSON.stringify({access_to
 const student={id:'student',nome:'Aluno teste',email:'student@example.invalid',empresa_id:'company',telefone:'5514999999999',aulas_contratadas:10,ativo:true};
 const plan={id:'plan',aluno_id:'student',dia:1,grupo:'Grupo de teste',exercicios:[{nome:'Exercício exemplo',series:'3',repeticoes:'12',descanso:'60',imagem:'agachamento'}]};
 const session={iniciado_em:new Date().toISOString(),id:'session',aluno_id:'student',dia:1,treino:plan,status:'treinando',segundos:100,retomado_em:new Date().toISOString(),concluidos:[],cargas:{}};
+dom.window.HTMLElement.prototype.scrollIntoView=function(){};
 globalThis.setInterval=()=>1;globalThis.clearInterval=()=>{};
 globalThis.fetch=async(url,options={})=>{
  let data=[];const path=new URL(url).pathname;
@@ -48,6 +49,7 @@ if(mode==='owner'){
  assert.equal(active().length,1);assert(active()[0].getAttribute('aria-label').endsWith('Segunda'));
  assert(document.querySelector('.fitness-week-editor').closest('details').open,'Student stays open after saving');
  choose('Terça');assert.equal(active()[0].querySelector('input[name=grupo]').value,'Treino B');assert.equal(active()[0].querySelectorAll('.fitness-exercise-row').length,1,'Other day draft preserved after save');
+ choose('Segunda');const direct=active()[0].querySelector('form');direct.elements.nome.value='Rosca direta';direct.elements.repeticoes.value='12';direct.elements.imagem.value='rosca';[...active()[0].querySelectorAll('button')].find(b=>b.textContent==='Salvar treino de Segunda').click();await new Promise(r=>setTimeout(r,60));assert.equal(plan.exercicios.length,2,'Save includes the exercise filled in without requiring Add first');assert.equal(plan.exercicios[1].nome,'Rosca direta');
 
 }else if(blocked){
  assert(document.body.textContent.includes('Fale com seu profissional'));assert(!document.body.textContent.includes('assinatura'));assert(!document.body.textContent.includes('ativação pela Desenvolve'));
