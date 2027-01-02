@@ -77,3 +77,6 @@ html[data-business-design] .fitness-training-card.em-andamento{border:2px solid 
 .fitness-exercise-row>.fitness-exercise-picture{width:95px;height:95px}
 .fitness-exercise-picture.fitness-illustration-preview{width:150px;height:150px;max-width:100%}
 @media(max-width:440px){.fitness-exercise>.fitness-exercise-picture{align-self:center;width:200px;height:200px;max-width:100%}}
+html[data-business-design] .fitness-day-button[data-state=disponivel]:hover:not(:disabled){background:#e3b46b;color:#241a0c;border-color:#ad762b}
+html[data-business-design] .fitness-day-button[data-state=pendente]:hover:not(:disabled),html[data-business-design] .fitness-day-button[data-state=descanso]:hover:not(:disabled){background:#edece9;color:#5d5952}
+html[data-business-design] .fitness-day-button[data-state=rascunho]:hover:not(:disabled){background:#fff0cd;color:#5a3a11}
