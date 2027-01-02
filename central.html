@@ -19,7 +19,7 @@ import { currentPlan, planOptions } from './core/planos.js?v=20261212-beneficios
 
 import { foodModes, modeOptions } from './alimentacao/modalidades.js?v=20261207-modalidades';
 
-const segments = { clinic: 'Clínicas', barber: 'Barbearias', food: 'Alimentação', auto: 'Automotivo' };
+const segments = { clinic: 'Clínicas', barber: 'Barbearias', food: 'Alimentação', auto: 'Automotivo', fitness: 'Fitness' };
 let filter = '', search = '', state = '';
 
 async function render() {
@@ -103,7 +103,7 @@ async function render() {
         form('Salvar assinatura', [
           field('Plano mensal', planControl),
           field('Vencimento', input('vence_em', { type: 'date', value: company.vence_em })),
-          field(company.key === 'food' ? 'Ativar cardápio público' : company.key === 'auto' ? 'Ativar vitrine de veículos' : 'Ativar agendamento público', input('ativa', { type: 'checkbox', checked: company.ativa })),
+          field(company.key === 'food' ? 'Ativar cardápio público' : company.key === 'auto' ? 'Ativar vitrine de veículos' : company.key === 'fitness' ? 'Ativar acesso dos alunos' : 'Ativar agendamento público', input('ativa', { type: 'checkbox', checked: company.ativa })),
         ], async data => {
           await db.rpc(company.key + '_admin_salvar', {
             p_empresa: company.id, p_plano: data.plano,
@@ -160,4 +160,5 @@ access('Central administrativa', render);
   </script>
 </body>
 </html>
+
 

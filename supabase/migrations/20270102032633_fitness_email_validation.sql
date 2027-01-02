@@ -1,0 +1,1 @@
+alter table public.fitness_alunos drop constraint fitness_alunos_email_check; alter table public.fitness_alunos add constraint fitness_alunos_email_check check(email=lower(trim(email)) and length(email)<=254 and email ~ '^[^ @]+@[^ @]+[.][^ @]+$');

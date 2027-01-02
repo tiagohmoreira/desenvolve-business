@@ -1,6 +1,7 @@
 import { el } from './ui.js';
 
 const symbols = {
+  fitness: ['M3 8v8M6 6v12M18 6v12M21 8v8M6 12h12'],
   barbearia: ['M6 6l12 12M6 18L18 6','M8 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0','M8 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
   clinica: ['M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
   alimentacao: ['M4 3v6a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 3-4 8 0 8V3zM20 11v10'],
@@ -56,3 +57,4 @@ export function logoPreview(control, source, segment, name) {
     update();
   }));
 }
+

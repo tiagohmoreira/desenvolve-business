@@ -1,0 +1,13 @@
+@import url('../core/tema.css?v=20261207');
+.fitness-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.8rem;margin:1rem 0}
+.fitness-day{border:1px solid #e5dfd6;border-radius:1rem;background:white;padding:1rem;min-width:0}
+.fitness-day button{margin-top:.7rem;width:100%;white-space:normal}
+.fitness-clock{display:block;font:700 clamp(2rem,9vw,4rem)/1.3 system-ui;font-variant-numeric:tabular-nums;margin:1rem 0}
+.fitness-exercise,.fitness-exercise-row{display:flex;gap:1rem;align-items:center;border:1px solid #e5dfd6;border-radius:1rem;padding:1rem;margin:1rem 0;background:#fff}
+.fitness-exercise img{width:140px;max-width:35%;height:auto;flex-shrink:0}
+.fitness-exercise-row img{width:65px;height:65px;object-fit:contain}
+.fitness-exercise>div{flex:1;min-width:0}
+.fitness-exercise-row{flex-wrap:wrap}
+@media(max-width:440px){.fitness-exercise{flex-direction:column;align-items:stretch}.fitness-exercise img{max-width:100%;width:130px;align-self:center}.fitness-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fitness-exercise input[type=checkbox]{accent-color:#b6dc6e}
+.fitness-exercise:has(input[type=checkbox]:checked){border-color:#a2c44f;background:#fbfff4}

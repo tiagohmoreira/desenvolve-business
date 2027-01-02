@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {elapsed,clock,validateExercise,days,illustrations} from '../fitness/modelo.js';
+const start='2027-01-02T03:00:00Z';
+assert.equal(elapsed({status:'treinando',segundos:120,retomado_em:start},Date.parse(start)+90000),210);
+assert.equal(elapsed({status:'pausado',segundos:120,retomado_em:null},Date.parse(start)+90000),120);
+assert.equal(clock(3661),'01:01:01');assert.equal(clock(25*3600),'25:00:00');
+assert.equal(elapsed({status:'treinando',segundos:30,retomado_em:start},Date.parse(start)-1000),30);
+assert.equal(days.length,7);assert.equal(Object.keys(illustrations).length,10);
+assert.equal(validateExercise({nome:'Agachamento',series:3,repeticoes:'12',imagem:'agachamento',descanso:60}).series,'3');
+assert.throws(()=>validateExercise({nome:'Exercício',series:0,repeticoes:'12',imagem:'rosca',descanso:60}));
+console.log('PASS: running/paused clock, background elapsed time, display over 24h, exercise validation.');
