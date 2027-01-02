@@ -11,3 +11,20 @@
 @media(max-width:440px){.fitness-exercise{flex-direction:column;align-items:stretch}.fitness-exercise img{max-width:100%;width:130px;align-self:center}.fitness-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fitness-exercise input[type=checkbox]{accent-color:#b6dc6e}
 .fitness-exercise:has(input[type=checkbox]:checked){border-color:#a2c44f;background:#fbfff4}
+/* No painel profissional, os dias escolhem um editor amplo abaixo da semana. */
+.fitness-week-editor,.fitness-day-workspace{width:100%;min-width:0}
+.fitness-day-navigation{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));align-items:stretch}
+html[data-business-design] .fitness-day-button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.35rem;text-align:left;min-height:82px;width:100%;padding:.9rem;white-space:normal;overflow-wrap:anywhere}
+html[data-business-design] .fitness-day-button small{font-size:.8rem;line-height:1.35;font-weight:400;color:inherit}
+html[data-business-design] .fitness-day-button[aria-pressed=true]{background:#191612;border-color:#191612;color:#fff}
+html[data-business-design] .fitness-day-editor{width:100%;min-width:0;margin:1.2rem 0 0;padding:1.35rem;border:1px solid #e5dfd6;border-radius:1.2rem;background:#fff}
+.fitness-day-editor[hidden]{display:none!important}
+.fitness-exercise-form{display:grid;grid-template-columns:minmax(0,1fr);gap:1.1rem;padding:1.2rem;border-radius:1rem;background:#faf7f2}
+.fitness-exercise-form>.campo{min-width:0;margin:0}
+.fitness-exercise-form input,.fitness-exercise-form select{width:100%;box-sizing:border-box;min-height:48px}
+.fitness-illustration-preview{display:block;width:112px;height:104px;object-fit:contain;margin:.6rem 0 0}
+.fitness-day-save{border-top:1px solid #e5dfd6;margin-top:1.5rem;padding-top:1.2rem}
+html[data-business-design] .fitness-day-save>button{min-height:52px;width:100%}
+.fitness-day-save p{font-size:.9rem;line-height:1.5;color:#6d665f}
+@media(min-width:680px){.fitness-exercise-form{grid-template-columns:repeat(3,minmax(0,1fr))}.fitness-exercise-form>.campo:first-child{grid-column:span 2}.fitness-exercise-form>.campo:last-of-type,.fitness-exercise-form>button[type=submit]{grid-column:1/-1}}
+@media(max-width:440px){html[data-business-design] .fitness-day-editor{padding:1rem}.fitness-exercise-form{padding:.85rem}}

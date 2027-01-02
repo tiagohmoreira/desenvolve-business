@@ -5,6 +5,7 @@ import {companyHeader,logoPreview} from '../core/identidade.js?v=20270102-fitnes
 import {planHeader,plans} from '../core/planos.js?v=20261212-beneficios';
 import {days,illustrations,validateExercise,clock,elapsed} from './modelo.js';
 let selected;
+const selectedDays=new Map(), openedStudents=new Set(), drafts=new Map();
 const controls = row=>[
  field('Nome do aluno',input('nome',{required:true,maxlength:150,minlength:2,value:row?.nome||''})),
  field('E-mail usado no acesso do aluno',input('email',{type:'email',required:true,maxlength:254,value:row?.email||'',autocomplete:'email'})),
@@ -40,24 +41,44 @@ async function render(){
   for(const student of students){
    const [plans,sessions,lessons]=await Promise.all([db.list('fitness_treinos',{aluno_id:'eq.'+student.id,order:'dia'}),db.list('fitness_sessoes',{aluno_id:'eq.'+student.id,order:'iniciado_em.desc',limit:60}),db.list('fitness_aulas',{aluno_id:'eq.'+student.id,order:'inicio.desc'})]);
    const done=sessions.filter(x=>x.status==='concluido');
-   const panel=el('details',{},el('summary',{},student.nome+(student.ativo?'':' · Inativo')),
+   const panel=el('details',{open:openedStudents.has(student.id)},el('summary',{},student.nome+(student.ativo?'':' · Inativo')),
     el('p',{},student.aulas_contratadas+' aulas contratadas · '+lessons.filter(x=>x.status==='realizada').length+' realizadas · '+done.length+' treinos concluídos nos últimos 60 registros'),
     student.renova_em?el('p',{},'Renovação: '+student.renova_em.split('-').reverse().join('/')):null,
     whatsapp(student.telefone,'Olá, '+student.nome+'! Acesse seus treinos: '+studentLink.href+' . Entre ou crie sua conta usando '+student.email+'.','Enviar convite pelo WhatsApp'),
     form('Salvar cadastro',controls(student),async data=>{await db.mutate('fitness_alunos','PATCH',{id:'eq.'+student.id},values(data));await render();notify('Cadastro salvo.')}));
-   const week=el('div',{class:'fitness-week'});
+   panel.addEventListener('toggle',()=>{if(!panel.isConnected)return;if(panel.open)openedStudents.add(student.id);else openedStudents.delete(student.id);});
+   const week=el('div',{class:'fitness-week-editor'});
+   const navigation=el('div',{class:'fitness-week fitness-day-navigation',role:'group','aria-label':'Escolha o dia do treino'});
+   const workspace=el('div',{class:'fitness-day-workspace'});
+   week.append(el('p',{},'1. Escolha o dia. 2. Adicione os exercícios à lista. 3. Salve o treino do dia.'),navigation,workspace);
+   const dayViews=[];
+   const chooseDay=dia=>{selectedDays.set(student.id,dia);for(const view of dayViews){const active=view.day===dia;view.card.hidden=!active;view.button.setAttribute('aria-pressed',String(active));}};
    for(const dia of [1,2,3,4,5,6,0]){
-    const plan=plans.find(x=>x.dia===dia);const card=el('details',{class:'fitness-day'},el('summary',{},days[dia]+' · '+(plan?.grupo||'Descanso / sem treino')));
-    const rows=el('div'), group=input('grupo',{value:plan?.grupo||'',required:true,maxlength:120,minlength:2});let exercises=[...(plan?.exercicios||[])];
-    const paint=()=>rows.replaceChildren(...exercises.map((x,i)=>el('div',{class:'fitness-exercise-row'},el('img',{src:'exercicios/'+x.imagem+'.svg',alt:illustrations[x.imagem],loading:'lazy'}),el('p',{},x.nome+' · '+x.series+' séries · '+x.repeticoes+' · descanso '+x.descanso+' s'),button('Remover',()=>{exercises.splice(i,1);paint()},'secundario'))));paint();
-    const editor=form('Adicionar exercício',[
+    const plan=plans.find(x=>x.dia===dia);
+    const key=student.id+':'+dia;
+    const draft=drafts.get(key)||{group:plan?.grupo||'',exercises:[...(plan?.exercicios||[])],dirty:false};
+    const card=el('section',{class:'fitness-day-editor',hidden:true,'aria-label':'Editar treino de '+days[dia]},el('h3',{},'Treino de '+days[dia]));
+    const dayButton=button('',()=>chooseDay(dia),'secundario fitness-day-button');
+    dayButton.append(el('strong',{},days[dia]),el('small',{},plan?.grupo||'Descanso / sem treino'));
+    navigation.append(dayButton);dayViews.push({day:dia,card,button:dayButton});
+    const rows=el('div',{class:'fitness-day-exercise-list'}), group=input('grupo',{value:draft.group,required:true,maxlength:120,minlength:2,placeholder:'Ex.: Treino A · membros superiores'});let exercises=draft.exercises;
+    const markDirty=()=>{draft.dirty=true;draft.group=group.value;draft.exercises=exercises;drafts.set(key,draft);};
+    group.addEventListener('input',markDirty);
+    const paint=()=>rows.replaceChildren(...exercises.map((x,i)=>el('div',{class:'fitness-exercise-row'},el('img',{src:'exercicios/'+x.imagem+'.svg',alt:illustrations[x.imagem],loading:'lazy'}),el('p',{},x.nome+' · '+x.series+' séries · '+x.repeticoes+' · descanso '+x.descanso+' s'),button('Remover',()=>{exercises.splice(i,1);markDirty();paint()},'secundario'))));paint();
+    const editor=form('Adicionar à lista de exercícios',[
      field('Nome do exercício',input('nome',{required:true,minlength:2,maxlength:120})),field('Ilustração de referência',select('imagem',Object.entries(illustrations))),
      field('Séries',input('series',{type:'number',min:1,max:99,value:3,required:true})),field('Repetições ou duração',input('repeticoes',{required:true,maxlength:40,placeholder:'Ex.: 12 ou 30 segundos'})),
      field('Descanso (segundos)',input('descanso',{type:'number',min:0,max:9999,value:60,required:true})),field('Orientações do profissional',input('observacao',{maxlength:500}))
-    ],async(data,node)=>{if(exercises.length>=40)throw Error('Limite de 40 exercícios por dia.');exercises.push(validateExercise(data));paint();node.reset();notify('Exercício adicionado. Clique em Salvar treino para gravar o dia.');});
-    card.append(field('Grupo / nome do treino',group),rows,editor,button('Salvar treino',()=>run(async()=>{if(!group.reportValidity())return;const body={aluno_id:student.id,dia,grupo:group.value.trim(),exercicios:exercises};await db.mutate('fitness_treinos',plan?'PATCH':'POST',plan?{id:'eq.'+plan.id}:{},body);notify('Treino de '+days[dia]+' salvo.');await render();})),el('small',{},'Para deixar como descanso, salve o dia sem exercícios. As ilustrações ajudam a identificar o movimento; as orientações são definidas pelo profissional.'));
-    week.append(card);
+    ],async(data,node)=>{if(exercises.length>=40)throw Error('Limite de 40 exercícios por dia.');exercises.push(validateExercise(data));markDirty();paint();node.reset();preview.src='exercicios/'+node.elements.imagem.value+'.svg';notify('Exercício adicionado à lista de '+days[dia]+'. Clique em Salvar treino de '+days[dia]+' para gravar.');});
+    editor.className='fitness-exercise-form';
+    const preview=el('img',{class:'fitness-illustration-preview',src:'exercicios/'+editor.elements.imagem.value+'.svg',alt:'Prévia da ilustração do exercício'});
+    editor.elements.imagem.addEventListener('change',()=>{preview.src='exercicios/'+editor.elements.imagem.value+'.svg';});
+    editor.elements.imagem.parentElement.append(preview);
+    const saveButton=button('Salvar treino de '+days[dia],()=>run(async()=>{if(!group.reportValidity())return;saveButton.disabled=true;try{const body={aluno_id:student.id,dia,grupo:group.value.trim(),exercicios:exercises};await db.mutate('fitness_treinos',plan?'PATCH':'POST',plan?{id:'eq.'+plan.id}:{},body);drafts.delete(key);openedStudents.add(student.id);selectedDays.set(student.id,dia);await render();notify('Treino de '+days[dia]+' salvo.');}finally{saveButton.disabled=false;}}));
+    card.append(field('Grupo / nome do treino',group),el('h4',{},'Exercícios deste dia'),rows,el('h4',{},'Adicionar exercício'),editor,el('div',{class:'fitness-day-save'},saveButton,el('p',{},'Adicionar à lista prepara o exercício. Salvar treino grava todos os exercícios deste dia.')),el('small',{},'Para deixar como descanso, salve o dia sem exercícios. As ilustrações ajudam a identificar o movimento; as orientações são definidas pelo profissional.'));
+    workspace.append(card);
    }
+   chooseDay(selectedDays.get(student.id)??1);
    panel.append(section('Agenda de aulas',form('Agendar aula',[
     field('Dia da aula',input('dia',{type:'date',required:true})),field('Horário de Brasília',input('horario',{type:'time',required:true})),field('Duração em minutos',input('minutos',{type:'number',min:5,max:480,value:60,required:true}))
    ],async data=>{await db.mutate('fitness_aulas','POST',{}, {aluno_id:student.id,inicio:data.dia+'T'+data.horario+':00-03:00',minutos:Number(data.minutos)});await render();notify('Aula agendada.');}),

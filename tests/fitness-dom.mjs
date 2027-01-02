@@ -18,7 +18,7 @@ globalThis.fetch=async(url,options={})=>{
  if(path.endsWith('/fitness_perfis'))data=[{empresa_id:'company',slug:'teste',whatsapp:'',endereco:''}];
  if(path.endsWith('/fitness_assinaturas'))data=[{empresa_id:'company',plano:'essencial',ativa:true}];
  if(path.endsWith('/fitness_alunos'))data=[student];
- if(path.endsWith('/fitness_treinos'))data=[plan];
+ if(path.endsWith('/fitness_treinos')){if(options.method==='PATCH')Object.assign(plan,JSON.parse(options.body));data=[plan];}
  if(path.endsWith('/fitness_sessoes'))data=[session];
  if(path.endsWith('/rpc/fitness_aluno'))data=[{...student,empresa:'Academia teste',slug:'teste',treinos:[plan],sessoes:[session]}];
  if(path.endsWith('/rpc/fitness_sessao')){const body=JSON.parse(options.body);if(body.p_acao==='pausar')session.status='pausado';if(body.p_acao==='continuar')session.status='treinando';if(body.p_acao==='finalizar')session.status='concluido';data=session;}
@@ -28,11 +28,27 @@ await import(new URL('../fitness/'+(mode==='owner'?'painel':'aluno')+'.js',impor
 await new Promise(r=>setTimeout(r,60));
 assert(!document.querySelector('#mensagem').textContent,document.querySelector('#mensagem').textContent);
 assert(document.body.textContent.includes('Academia teste'));
-assert.equal(document.querySelectorAll('.fitness-day').length,7);
+assert.equal(document.querySelectorAll(mode==='owner'?'.fitness-day-button':'.fitness-day').length,7);
 if(mode==='owner'){
- assert.equal([...document.querySelectorAll('form')].filter(f=>f.querySelector('button[type=submit]')?.textContent==='Adicionar exercício').length,7);
+ assert.equal([...document.querySelectorAll('form')].filter(f=>f.querySelector('button[type=submit]')?.textContent==='Adicionar à lista de exercícios').length,7);
  assert(document.querySelector('a[href*="wa.me"]'));
  assert(document.querySelector('#planos'));
+ const views=()=>[...document.querySelectorAll('.fitness-day-editor')];
+ const active=()=>views().filter(v=>!v.hidden);
+ const choose=name=>[...document.querySelectorAll('.fitness-day-button')].find(b=>b.querySelector('strong').textContent===name).click();
+ assert.equal(active().length,1);assert(active()[0].getAttribute('aria-label').endsWith('Segunda'));
+ choose('Terça');const tuesday=active()[0];assert(tuesday.getAttribute('aria-label').endsWith('Terça'));
+ tuesday.querySelector('input[name=grupo]').value='Treino B';tuesday.querySelector('input[name=grupo]').dispatchEvent(new Event('input',{bubbles:true}));
+ const editor=tuesday.querySelector('form');editor.elements.nome.value='Remada';editor.elements.repeticoes.value='12';editor.elements.imagem.value='remada';editor.elements.imagem.dispatchEvent(new Event('change'));
+ assert(tuesday.querySelector('.fitness-illustration-preview').src.endsWith('/remada.svg'));
+ editor.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,20));
+ assert.equal(tuesday.querySelectorAll('.fitness-exercise-row').length,1);
+ choose('Segunda');assert.equal(active().length,1);
+ [...active()[0].querySelectorAll('button')].find(b=>b.textContent==='Salvar treino de Segunda').click();await new Promise(r=>setTimeout(r,60));
+ assert.equal(active().length,1);assert(active()[0].getAttribute('aria-label').endsWith('Segunda'));
+ assert(document.querySelector('.fitness-week-editor').closest('details').open,'Student stays open after saving');
+ choose('Terça');assert.equal(active()[0].querySelector('input[name=grupo]').value,'Treino B');assert.equal(active()[0].querySelectorAll('.fitness-exercise-row').length,1,'Other day draft preserved after save');
+
 }else{
  assert(document.querySelector('.fitness-clock'));
  assert.equal(document.querySelectorAll('.fitness-exercise').length,1);
