@@ -1,6 +1,7 @@
+import {field,form} from './formularios.js?v=20270102-status';
 import {db} from '../core/supabase.js?v=melhorias-20261206';
-import {access} from './acesso.js';
-import {app,el,section,form,field,input,select,button,notify,run,whatsapp,dateKey,dateTime} from '../core/ui.js';
+import {access} from './acesso.js?v=20270102-status';
+import {app,el,section,input,select,button,notify,run,whatsapp,dateKey,dateTime} from '../core/ui.js';
 import {companyHeader,logoPreview} from '../core/identidade.js?v=20270102-fitness';
 import {planHeader,plans} from '../core/planos.js?v=20261212-beneficios';
 import {days,illustrations,validateExercise,clock,elapsed} from './modelo.js';
@@ -24,13 +25,14 @@ async function render(){
   const profile=profiles[0],subscription=subs[0];
   companyHeader('fitness',company,db.media(profile.logo),true);
   const active=subscription.ativa&&(!subscription.vence_em||subscription.vence_em>=dateKey(new Date()));
+  const accessReason=!subscription.ativa?'Ativação da empresa pendente na Desenvolve.':'Prazo de acesso da empresa vencido. Solicite a renovação à Desenvolve.';
   root.append(planHeader(company,subscription,active,null));
   root.append(el('section',{id:'planos'},el('h2',{},'Planos e assinatura'),el('p',{},'A administração gerencia a ativação, o plano e o vencimento na central.'),...plans.map(p=>el('p',{},p.name+' · R$ '+p.price.toFixed(2).replace('.',',')+'/mês'))));
   if(companies.length>1){const chooser=select('empresa',companies.map(x=>[x.id,x.nome]),company.id);chooser.onchange=()=>{selected=chooser.value;run(render)};root.append(field('Empresa',chooser));}
   const studentLink=new URL('index.html',location.href);studentLink.searchParams.set('academia',profile.slug);
   root.append(section('Área do aluno',el('a',{href:studentLink.href,target:'_blank',rel:'noopener'},'Abrir área do aluno'),
    el('p',{},'Cadastre o e-mail do aluno. Ele cria sua conta com esse mesmo e-mail e confirma o cadastro. O convite pelo WhatsApp é enviado por você.'),
-   !active?el('p',{},'A administração precisa ativar a assinatura para liberar os treinos aos alunos.'):null));
+   el('div',{class:'fitness-access-status '+(active?'liberado':'pendente'),role:'status'},el('strong',{},active?'Empresa ativa · acesso dos alunos liberado':'Empresa sem liberação de acesso'),el('p',{},active?'Você pode liberar os alunos e enviar os convites.':accessReason+' O cadastro e os treinos podem ser preparados, mas o acesso dos alunos depende da ativação pela Desenvolve. Entre em contato com a Desenvolve e solicite a liberação desta empresa. Ativar o aluno não ativa a empresa.'))));
   const media=input('logo',{type:'file',accept:'image/jpeg,image/png,image/webp,image/avif'});
   const brand=el('details',{id:'identidade'},el('summary',{},'Identidade da empresa'),form('Salvar identidade',[
    field('WhatsApp',input('whatsapp',{value:profile.whatsapp,maxlength:20})),field('Endereço',input('endereco',{value:profile.endereco,maxlength:500})),field('Logomarca (até 3 MB)',media),field('Remover logomarca',input('remover_logo',{type:'checkbox'}))
@@ -42,9 +44,10 @@ async function render(){
    const [plans,sessions,lessons]=await Promise.all([db.list('fitness_treinos',{aluno_id:'eq.'+student.id,order:'dia'}),db.list('fitness_sessoes',{aluno_id:'eq.'+student.id,order:'iniciado_em.desc',limit:60}),db.list('fitness_aulas',{aluno_id:'eq.'+student.id,order:'inicio.desc'})]);
    const done=sessions.filter(x=>x.status==='concluido');
    const panel=el('details',{open:openedStudents.has(student.id)},el('summary',{},student.nome+(student.ativo?'':' · Inativo')),
+    el('p',{class:'fitness-access-status '+(active&&student.ativo?'liberado':'pendente')},'Cadastro do aluno: '+(student.ativo?'ativo':'inativo')+' · Empresa: '+(active?'liberada':accessReason)+' · Treinos salvos com exercícios: '+plans.filter(x=>x.exercicios.length).length),
     el('p',{},student.aulas_contratadas+' aulas contratadas · '+lessons.filter(x=>x.status==='realizada').length+' realizadas · '+done.length+' treinos concluídos nos últimos 60 registros'),
     student.renova_em?el('p',{},'Renovação: '+student.renova_em.split('-').reverse().join('/')):null,
-    whatsapp(student.telefone,'Olá, '+student.nome+'! Acesse seus treinos: '+studentLink.href+' . Entre ou crie sua conta usando '+student.email+'.','Enviar convite pelo WhatsApp'),
+    active&&student.ativo?whatsapp(student.telefone,'Olá, '+student.nome+'! Acesse seus treinos: '+studentLink.href+' . Entre ou crie sua conta usando '+student.email+'.','Enviar convite pelo WhatsApp'):el('p',{class:'fitness-access-status pendente'},!active?'Convite indisponível. '+accessReason:'Aluno inativo. Marque Aluno ativo e salve o cadastro para liberar o convite.'),
     form('Salvar cadastro',controls(student),async data=>{await db.mutate('fitness_alunos','PATCH',{id:'eq.'+student.id},values(data));await render();notify('Cadastro salvo.')}));
    panel.addEventListener('toggle',()=>{if(!panel.isConnected)return;if(panel.open)openedStudents.add(student.id);else openedStudents.delete(student.id);});
    const week=el('div',{class:'fitness-week-editor'});
@@ -62,7 +65,8 @@ async function render(){
     dayButton.append(el('strong',{},days[dia]),el('small',{},plan?.grupo||'Descanso / sem treino'));
     navigation.append(dayButton);dayViews.push({day:dia,card,button:dayButton});
     const rows=el('div',{class:'fitness-day-exercise-list'}), group=input('grupo',{value:draft.group,required:true,maxlength:120,minlength:2,placeholder:'Ex.: Treino A · membros superiores'});let exercises=draft.exercises;
-    const markDirty=()=>{draft.dirty=true;draft.group=group.value;draft.exercises=exercises;drafts.set(key,draft);};
+    const savedStatus=el('p',{class:'fitness-save-status',role:'status'},draft.dirty?'Alterações ainda não salvas.':plan?'Treino salvo.':'Este dia ainda não tem treino salvo.');
+    const markDirty=()=>{savedStatus.textContent='Alterações ainda não salvas. Clique em Salvar treino de '+days[dia]+'.';draft.dirty=true;draft.group=group.value;draft.exercises=exercises;drafts.set(key,draft);};
     group.addEventListener('input',markDirty);
     const paint=()=>rows.replaceChildren(...exercises.map((x,i)=>el('div',{class:'fitness-exercise-row'},el('img',{src:'exercicios/'+x.imagem+'.svg',alt:illustrations[x.imagem],loading:'lazy'}),el('p',{},x.nome+' · '+x.series+' séries · '+x.repeticoes+' · descanso '+x.descanso+' s'),button('Remover',()=>{exercises.splice(i,1);markDirty();paint()},'secundario'))));paint();
     const editor=form('Adicionar à lista de exercícios',[
@@ -75,7 +79,7 @@ async function render(){
     editor.elements.imagem.addEventListener('change',()=>{preview.src='exercicios/'+editor.elements.imagem.value+'.svg';});
     editor.elements.imagem.parentElement.append(preview);
     const saveButton=button('Salvar treino de '+days[dia],()=>run(async()=>{if(!group.reportValidity())return;saveButton.disabled=true;try{const body={aluno_id:student.id,dia,grupo:group.value.trim(),exercicios:exercises};await db.mutate('fitness_treinos',plan?'PATCH':'POST',plan?{id:'eq.'+plan.id}:{},body);drafts.delete(key);openedStudents.add(student.id);selectedDays.set(student.id,dia);await render();notify('Treino de '+days[dia]+' salvo.');}finally{saveButton.disabled=false;}}));
-    card.append(field('Grupo / nome do treino',group),el('h4',{},'Exercícios deste dia'),rows,el('h4',{},'Adicionar exercício'),editor,el('div',{class:'fitness-day-save'},saveButton,el('p',{},'Adicionar à lista prepara o exercício. Salvar treino grava todos os exercícios deste dia.')),el('small',{},'Para deixar como descanso, salve o dia sem exercícios. As ilustrações ajudam a identificar o movimento; as orientações são definidas pelo profissional.'));
+    card.append(savedStatus,field('Grupo / nome do treino',group),el('h4',{},'Exercícios deste dia'),rows,el('h4',{},'Adicionar exercício'),editor,el('div',{class:'fitness-day-save'},saveButton,el('p',{},'Adicionar à lista prepara o exercício. Salvar treino grava todos os exercícios deste dia.')),el('small',{},'Para deixar como descanso, salve o dia sem exercícios. As ilustrações ajudam a identificar o movimento; as orientações são definidas pelo profissional.'));
     workspace.append(card);
    }
    chooseDay(selectedDays.get(student.id)??1);
@@ -88,6 +92,6 @@ async function render(){
  }
  root.append(el('details',{open:!company},el('summary',{},'Cadastrar personal ou academia'),form('Cadastrar empresa Fitness',[
   field('Nome',input('nome',{required:true,minlength:2,maxlength:150})),field('Endereço da área do aluno',input('slug',{required:true,minlength:3,maxlength:60,pattern:'[a-z0-9]+(-[a-z0-9]+)*',placeholder:'minha-academia'}))
- ],async data=>{selected=await db.rpc('fitness_cadastrar',{p_nome:data.nome,p_slug:data.slug});await render();notify('Empresa cadastrada. A assinatura pode ser ativada na central.')})));
+ ],async data=>{selected=await db.rpc('fitness_cadastrar',{p_nome:data.nome,p_slug:data.slug});await render();notify('Empresa cadastrada. O acesso dos alunos aguarda ativação pela Desenvolve. Entre em contato com a Desenvolve para solicitar a liberação.')})));
 }
 access('Fitness · Profissional',render,true);

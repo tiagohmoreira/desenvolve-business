@@ -1,5 +1,6 @@
+import {field,form} from './formularios.js?v=20270102-status';
 import { db } from '../core/supabase.js?v=melhorias-20261206';
-import { app, button, el, field, form, input, notify, run, section } from '../core/ui.js';
+import { app, button, el, input, notify, run, section } from '../core/ui.js';
 
 export function access(title, render, signup = false) {
   const show = async () => {

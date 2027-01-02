@@ -1,5 +1,5 @@
 import {db} from '../core/supabase.js?v=melhorias-20261206';
-import {access} from './acesso.js';
+import {access} from './acesso.js?v=20270102-status';
 import {app,el,section,button,field,input,notify,run,dateTime} from '../core/ui.js';
 import {days,illustrations,elapsed,clock} from './modelo.js';
 let ticker,generation=0;const wanted=new URLSearchParams(location.search).get('academia');
@@ -9,7 +9,7 @@ async function render(){
  const list=students.filter(x=>!wanted||x.slug===wanted);
  app.querySelector('#fitness-student')?.remove();const root=el('div',{id:'fitness-student',class:'hero'});app.append(root);
  root.append(el('h1',{},'Fitness · Meus treinos'));
- if(!list.length)root.append(section('Seu acesso',el('p',{},'Nenhum treino liberado para este e-mail. Peça ao profissional para conferir seu cadastro e a assinatura da academia.')));
+ if(!list.length)root.append(section('Seu acesso',el('p',{},'Acesso aos treinos indisponível para esta conta. Fale com seu profissional para conferir sua liberação. Confira também se você entrou com o e-mail cadastrado por ele.')));
  const timers=[];
  for(const student of list){
   const open=student.sessoes.find(x=>x.status!=='concluido');
